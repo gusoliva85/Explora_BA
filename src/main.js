@@ -49,7 +49,8 @@ import {
   UNITS,
   CAMERA,
   PLAYER,
-  ZOMBIE_STANDARD
+  ZOMBIE_STANDARD,
+  HORDA
 } from './config/balance.js';
 
 /**
@@ -632,6 +633,60 @@ function tomarCarta(id) {
   input.setEnabled(true);
 }
 
+/**
+ * ===========================================================================
+ * SALTAR A UN CONTROL — herramienta de prueba (A.1.4)
+ * ===========================================================================
+ * Pone a Gus contra la puerta del tramo `n` con el mundo construido alrededor.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE ESTO VIVE EN EL JUEGO Y NO EN LA PRUEBA
+ * ---------------------------------------------------------------------------
+ * Porque mover a Gus de tramo son **tres cosas y no una**: la misión —que es
+ * quien sabe en qué tramo está—, la ventana del mundo —que es quien tiene las
+ * cuadras construidas— y la posición. Una prueba que lo hiciera por su cuenta
+ * tendría que reproducir ese orden, y el día que cambie, la prueba seguiría
+ * pasando mientras el juego se rompe. Es el mismo criterio de siempre: **el
+ * dato se le pide a su dueño.**
+ *
+ * Y hace falta: la prueba que verifica que **las quince puertas abren** no
+ * puede jugar catorce cuadras para llegar a la quince.
+ *
+ * @param {number} tramo de 0 a 14
+ */
+function saltarAControl(tramo) {
+  const puerta = esclusa.puertaDe(tramo);
+  if (!puerta) return false;
+
+  mission.nextCheckpoint = tramo;
+
+  /*
+   * Diez metros ANTES de la puerta, del lado por el que se llega. La puerta
+   * está a diez metros del cruce, así que esto deja a Gus sobre la calzada
+   * de su propia cuadra, que es donde el jugador llega de verdad.
+   */
+  const ck = mission001.checkpoints[tramo];
+  const entrada = ck ? { x: ck.plano.dirX, z: ck.plano.dirZ } : { x: 0, z: -1 };
+  player.teleport(
+    puerta.x - entrada.x * 10,
+    puerta.z - entrada.z * 10,
+    rumboHacia(entrada.x, entrada.z)
+  );
+
+  // El mundo, de un saque: saltar es un salto, no un recorrido.
+  ventana.irAlTramo(tramo);
+  let tarea;
+  while ((tarea = ventana.siguienteTarea())) {
+    if (tarea.tipo === 'soltar') builder.liberarCuadra(tarea.indice);
+    else builder.construirCuadra(mission001, tarea.indice);
+  }
+
+  camera.reset(player.yaw);
+  camera.setStreetHeading(mission.streetHeading(player.position));
+  camera.snapToStreet();
+  return true;
+}
+
 bus.on(EV.CONTROL_ABIERTO, ({ control }) => ofrecerCartas(control));
 
 function startMission({ fromCheckpoint = false } = {}) {
@@ -1045,8 +1100,23 @@ function actualizarEsclusa(pos2d) {
    * zombi lejos y sin que el jugador lo vea. Contando bajas, el contador
    * se quedaría atrás y la puerta no abriría nunca.
    */
-  const quedan = esclusa.frena(tramo) ? zombis.vivosEnTramo(tramo) : 0;
-  hud.setEsclusa(esclusa.frena(tramo), quedan);
+  const frena = esclusa.frena(tramo);
+  const quedan = frena ? zombis.vivosEnTramo(tramo) : 0;
+  hud.setEsclusa(frena, quedan);
+
+  /*
+   * Y el gestor de zombis se entera de qué tramo está frenando (21.1).
+   *
+   * Lo necesita para dos cosas: darle el turno de entrada a los zombis que el
+   * jugador **puede** matar —antes se lo quedaban los de la cuadra de
+   * adelante, del otro lado de la puerta cerrada— y dejar que entren por
+   * detrás si no hay otra forma. Es el bug que trababa las quince puertas.
+   *
+   * Va por una propiedad y no por el evento de la esclusa porque es un estado
+   * de cada cuadro, no un cambio: la puerta frena durante todo el tiempo que
+   * el jugador tarda en limpiar la cuadra.
+   */
+  zombis.tramoFrenado = frena ? tramo : null;
 }
 
 // --- Bucle -----------------------------------------------------------------
@@ -1289,6 +1359,11 @@ globalThis.game = {
    * `game.cartas.ofrecer(1)`.
    */
   cartas: { mods, pantalla: pantallaCartas, ofrecer: ofrecerCartas, tomar: tomarCarta },
+  /*
+   * Saltar a un control, para probar la esclusa sin jugar catorce cuadras:
+   * `game.saltarAControl(7)`. Ver la función, que explica por qué vive acá.
+   */
+  saltarAControl,
   // El motor, para que una prueba pueda hacer cuentas con Vec3 y Mat4 sin
   // tener que importar playcanvas por su cuenta dentro del navegador.
   pc,
@@ -1303,5 +1378,5 @@ globalThis.game = {
    */
   rumbo: { rumboHacia, rumboEntre, dirDeRumbo, direccionDeEntrada },
   // Los numeros de balance, para poder verificarlos desde una prueba.
-  balance: { PLAYER, CAMERA, UNITS, PERF, ZOMBIE_STANDARD }
+  balance: { PLAYER, CAMERA, UNITS, PERF, ZOMBIE_STANDARD, HORDA }
 };

@@ -1107,3 +1107,42 @@ Las reglas, de lo que dijo Gus:
 **Y una cosa que hay que decidir ahí:** la botella tiene que poder esquivarse,
 o es daño que llega sin que el jugador pueda hacer nada. Que vuele despacio y
 se vea salir es lo que la convierte en información en vez de en impuesto.
+
+---
+
+### 🔴 D-55 — Tiro doble son dos pistolas en paralelo, no un abanico
+
+**Qué dijo Gus el 29/11**, probando el juego:
+
+> *"Cuando tienen que salir dos tiros al mismo tiempo —el disparo doble— el
+> personaje tiene **dos pistolas**, y las dos pistolas van derecho, no se
+> dividen. Cuando son disparos ampliados a los costados, esos sí salen para
+> los costados, pero el que va derecho sale siempre."*
+
+**Y esto corrige el código, no lo aclara.** Hoy `carriles` es un solo eje y
+todos los carriles extra se abren **en ángulo**, alternando `0, +12°, −12°…`.
+O sea que *tiro doble* produce hoy un abanico de dos tiros, uno derecho y uno
+a doce grados — justo lo que Gus dice que no es.
+
+Y era un problema conocido: la 17.3 ter dejó medido que **con cantidad par el
+abanico queda cargado a un lado**, y que el caso más común de todos era el
+peor: *tiro doble* da `0` y `+12`, siempre a la derecha. Quedó anotado como
+"si jugando se lee como que el arma apunta torcido, hay que decidir algo".
+**Gus lo jugó y decidió, y la respuesta es mejor que las dos que yo había
+propuesto**, porque no mueve el tiro apuntado ni inventa una simetría: las dos
+balas van derecho porque **son dos manos**.
+
+**Lo que hay que separar, y hoy está mezclado en un solo número:**
+
+| Eje | Qué hace | Quién lo suma |
+|---|---|---|
+| **Carriles paralelos** | Más balas **rectas**, separadas de costado por el ancho de los hombros | *Tiro doble* (la segunda pistola) |
+| **Carriles en ángulo** | Balas que se abren a los costados | *Disparos diagonales* |
+
+**Y la regla que no se toca:** el tiro del medio —el apuntado, el que no falla
+por D-36— **sale siempre y va derecho**. Es la promesa del juego.
+
+**Consecuencia visual, y es la parte linda:** si *tiro doble* es la segunda
+pistola, entonces **la carta se ve en la mano de Gus**. Hoy las armas en la
+mano son una sola; la carta pasa a tener un efecto que el jugador nota sin
+leer ningún número, que es exactamente lo que D-44 pide de las cartas.

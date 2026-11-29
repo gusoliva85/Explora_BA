@@ -103,6 +103,14 @@ const EMBOSCADA_MAX = 20;
 const AFLOJAR_TAPADA = 3;
 const AFLOJAR_DISTANCIA = 7;
 
+/*
+ * El tramo que te está frenando entra por detrás, pero lejos (21.1).
+ *
+ * Los dos números —a qué distancia puede entrar por detrás y cuánto se espera
+ * antes del último recurso— viven en `HORDA` del balance, con la cuenta de la
+ * cámara que los sostiene. Acá sólo se usan.
+ */
+
 /**
  * Lo que hay que tener delante para que algo pueda aparecer.
  *
@@ -215,6 +223,34 @@ export class SpawnManager {
 
     /** Dónde salieron las últimas emboscadas (19D.1, D-52). */
     this.ultimosLugares = [];
+
+    /**
+     * El tramo cuya puerta está frenando al jugador, o `null` (21.1).
+     *
+     * Lo escribe la esclusa desde `main` en cada cuadro. El gestor no conoce
+     * la esclusa —no puede preguntarle— y necesita el dato para dos cosas:
+     * darle el turno de entrada a los zombis que el jugador **puede** matar, y
+     * dejar que entren por detrás si no hay otra forma.
+     */
+    this.tramoFrenado = null;
+
+    /**
+     * Segundos que el tramo frenado lleva sin poder meter a nadie (21.1).
+     *
+     * -------------------------------------------------------------------------
+     * ES OTRO RELOJ QUE `esperandoLugar`, Y TIENE QUE SERLO
+     * -------------------------------------------------------------------------
+     * `esperandoLugar` se pone en cero cuando entra **cualquiera**, así que un
+     * zombi de la cuadra de adelante le reiniciaba la cuenta al tramo que está
+     * frenando al jugador. Medido: la espera nunca pasaba de 2,8 s y la
+     * válvula de los 5 s **no se disparaba jamás**, así que a cada cuadra le
+     * quedaba uno o dos sin entrar y la puerta no abría.
+     *
+     * Este reloj sólo se reinicia cuando entra uno **del tramo que frena**,
+     * que es la pregunta que la válvula necesita contestar: *¿cuánto lleva el
+     * jugador esperando a alguien que pueda matar?*
+     */
+    this.esperandoFrenado = 0;
 
     this.stats = { total: 0, vivos: 0, pensando: 0 };
   }
@@ -472,12 +508,21 @@ export class SpawnManager {
    *
    * @returns {{x:number,z:number}|null}
    */
-  #lugarDeEmboscada(zona, jugador, adelante, espera = 0) {
+  #lugarDeEmboscada(zona, jugador, adelante, espera = 0, opt = {}) {
     if (!zona?.a || !zona?.b) return null;
 
     // Ver la valvula, arriba.
-    const exigirTapada = espera < AFLOJAR_TAPADA;
-    const lejos = espera < AFLOJAR_DISTANCIA ? EMBOSCADA_MAX : PERF.zombieCullDistance;
+    /*
+     * El tramo que frena al jugador juega con otras reglas (21.1): puede
+     * salir por detrás si sale LEJOS, y entonces no hace falta que esté
+     * tapado —a veinticinco metros por detrás ya está fuera de la pantalla,
+     * que es lo único que la regla de la tapada venía a conseguir—.
+     */
+    const atras = !!opt.permitirAtras;
+    const exigirTapada = !atras && espera < AFLOJAR_TAPADA;
+    const lejos = atras || espera >= AFLOJAR_DISTANCIA
+      ? PERF.zombieCullDistance
+      : EMBOSCADA_MAX;
     /*
      * NO DOS VECES POR EL MISMO AGUJERO (19D.1, D-52).
      *
@@ -514,8 +559,16 @@ export class SpawnManager {
       const d = Math.hypot(dx, dz);
       if (d < EMBOSCADA_MIN || d > lejos) continue;
 
-      // Adelante, siempre.
-      if ((dx / d) * adelante.x + (dz / d) * adelante.z < DELANTE_MINIMO) continue;
+      /*
+       * Adelante, salvo que sea el tramo que frena y salga lejos (21.1).
+       *
+       * `HORDA.entradaAtras` no es un número de gusto: la cámara se sienta 7 m
+       * detrás de Gus y hasta 14,4 si el jugador la aleja al máximo, así que
+       * a veinticinco metros por detrás el zombi se enciende fuera de la
+       * pantalla. No se lo ve aparecer: se lo ve llegar.
+       */
+      const deFrente = (dx / d) * adelante.x + (dz / d) * adelante.z;
+      if (deFrente < DELANTE_MINIMO && !(atras && d >= HORDA.entradaAtras)) continue;
 
       // Y tapado: que salga de atras de algo. Esto es lo primero que se
       // perdona si el tramo no avanza.
@@ -534,6 +587,54 @@ export class SpawnManager {
       }
 
       return { x, z };
+    }
+    return null;
+  }
+
+  /**
+   * El ULTIMO RECURSO: un lugar sobre la cuadra, sin pedirle nada mas (21.1).
+   *
+   * ---------------------------------------------------------------------------
+   * POR QUE NO ALCANZABA CON SORTEAR UN PUNTO LIBRE
+   * ---------------------------------------------------------------------------
+   * La primera version de la valvula llamaba a `#puntoLibre`, que sortea
+   * uniformemente **a lo largo de toda la cuadra**. Y el jugador esta parado
+   * en un extremo —contra la puerta—, asi que cuatro de cada diez puntos caen
+   * a mas de 55 m y el bucle los rechaza por estar fuera del alcance de
+   * encendido. Como solo se hace **una busqueda por cuadro**, el turno se
+   * desperdiciaba ahi.
+   *
+   * Medido: diez de quince puertas abrian y a las otras cinco les faltaba
+   * **exactamente uno**, con la valvula disparada y sin efecto.
+   *
+   * Esto en cambio no sortea: **camina distancias conocidas** sobre el eje de
+   * la cuadra, de la mas cómoda a la menos, a los dos lados y por los cuatro
+   * carriles. Si hay un metro de calle libre en la cuadra, lo encuentra.
+   *
+   * Las distancias arrancan en 28 m —justo arriba de `HORDA.entradaAtras`— para que
+   * el zombi siga entrando fuera de la pantalla incluso en el ultimo recurso.
+   *
+   * @returns {{x:number,z:number}|null}
+   */
+  #lugarDeUltimoRecurso(zona, jugador) {
+    if (!zona?.a || !zona?.b) return null;
+
+    const largo = Math.hypot(zona.b.x - zona.a.x, zona.b.z - zona.a.z) || 1;
+    const ux = (zona.b.x - zona.a.x) / largo;
+    const uz = (zona.b.z - zona.a.z) / largo;
+    // Donde cae el jugador sobre el eje de la cuadra.
+    const t0 = (jugador.x - zona.a.x) * ux + (jugador.z - zona.a.z) * uz;
+
+    for (const d of [28, 34, 22, 42, 16, 50]) {
+      for (const signo of [-1, 1]) {
+        const t = t0 + signo * d;
+        if (t < 0 || t > largo) continue;
+        for (const carril of [0, ...CARRILES_EMBOSCADA]) {
+          const x = zona.a.x + ux * t - uz * carril;
+          const z = zona.a.z + uz * t + ux * carril;
+          if (this.#libre(x, z)) return { x, z };
+        }
+      }
     }
     return null;
   }
@@ -578,6 +679,7 @@ export class SpawnManager {
     this.esperandoLugar = 0;
     this.caudal.reiniciar();
     this.ultimosLugares = [];
+    this.esperandoFrenado = 0;
     if (this.mission) {
       this.rng = createRng(this.mission.seed ^ 0x5a5a);
       /*
@@ -654,6 +756,38 @@ export class SpawnManager {
        * La condicion, entonces, es `z.vivo` y no `z.activo`: lo que vuelve
        * es el que se apago, nunca el que murio.
        */
+      /*
+       * 🐛 EL CADAVER QUE SE QUEDABA CON LA ENTIDAD PARA SIEMPRE (21.1)
+       * ---------------------------------------------------------------------
+       * El segundo bug de las quince puertas, y el que de verdad rompe una
+       * partida larga.
+       *
+       * Un zombi muerto sigue `activo` unos segundos: es el cadáver en el
+       * piso. Y la regla 2 del gestor dice que **un zombi lejos no se
+       * actualiza**, que para un vivo es correcto —no tiene nada que decidir—
+       * pero para un muerto significa que **su temporizador no avanza**: no
+       * termina de desarmarse nunca y no devuelve su entidad.
+       *
+       * La rama de abajo sólo apagaba a los VIVOS, así que los cadáveres
+       * lejanos se acumulaban en `enJuego` ocupando lugar en una reserva de
+       * veintiocho. Después de tres o cuatro cuadras **no quedaba ni una
+       * entidad libre y dejaba de aparecer gente**.
+       *
+       * Medido con la prueba de las quince puertas: del control 11 en
+       * adelante no entraba un solo zombi —once de once sin entrar— y la
+       * puerta no podía abrir nunca.
+       *
+       * Un cadáver lejos no se ve, así que apagarlo no le quita nada al
+       * jugador. Y el puesto **no** se libera: está muerto, y un muerto no
+       * vuelve (D-31). Es la diferencia con la rama de abajo, que trata al
+       * que se apagó sin morir.
+       */
+      if (!z.vivo && d > corte * 1.4) {
+        z.desactivar();
+        this.enJuego.splice(i, 1);
+        continue;
+      }
+
       if (z.vivo && d > corte * 1.4 && !z.ai.persiguiendo) {
         /*
          * 🐛 EL ZOMBI QUE DESAPARECIA SIN MORIR (19A.0)
@@ -780,6 +914,9 @@ export class SpawnManager {
 
     this.esperandoLugar = (this.esperandoLugar ?? 0) + dt;
     const aCiegas = this.esperandoLugar < ESPERA_A_CIEGAS;
+    // El reloj del tramo que frena: ver `esperandoFrenado`.
+    if (this.tramoFrenado === null) this.esperandoFrenado = 0;
+    else this.esperandoFrenado += dt;
 
     /*
      * UNA sola busqueda de emboscada por cuadro, y aca esta el por que.
@@ -797,11 +934,44 @@ export class SpawnManager {
      */
     let yaBusque = false;
 
-    // Encender los puestos cercanos que todavia no estan ocupados.
+    /*
+     * EL TURNO ES PRIMERO DEL TRAMO QUE TE ESTA FRENANDO (21.1).
+     *
+     * La otra mitad del bug de las quince puertas. El caudal es **uno solo
+     * para todo el mapa** —a propósito: lo que el jugador siente es cuántos
+     * se le juntan encima, no de qué tramo son— y el bucle recorría los
+     * puestos en el orden de la lista. Con el jugador parado contra una
+     * puerta cerrada, eso significaba que **los zombis de la cuadra de
+     * adelante, a los que no puede ni llegar, se quedaban con el turno de
+     * entrada de los que tiene que matar.**
+     *
+     * Medido: doce segundos matando todo y el tramo seguía con seis sin
+     * entrar, mientras entraban y morían tres de la cuadra siguiente.
+     *
+     * Con la prioridad, el que frena entra primero; si no encuentra lugar, el
+     * turno pasa a los demás. Nadie se queda sin entrar, pero el orden deja
+     * de ser casual.
+     */
+    const orden = [];
     for (let i = 0; i < this.puestos.length; i++) {
+      if (this.puestos[i].tramo === this.tramoFrenado) orden.push(i);
+    }
+    for (let i = 0; i < this.puestos.length; i++) {
+      if (this.puestos[i].tramo !== this.tramoFrenado) orden.push(i);
+    }
+
+    // Encender los puestos cercanos que todavia no estan ocupados.
+    for (const i of orden) {
       if (this.puestosUsados.has(i)) continue;
 
       const puesto = this.puestos[i];
+      /*
+       * ¿Es del tramo que frena al jugador? Entonces puede salir por detrás
+       * si sale lejos, y después de `HORDA.esperaPuerta` segundos sin que entre
+       * nadie, puede salir donde sea. Ver `HORDA.entradaAtras`.
+       */
+      const frena = this.tramoFrenado !== null && puesto.tramo === this.tramoFrenado;
+      const desesperado = frena && this.esperandoFrenado > HORDA.esperaPuerta;
 
       /*
        * LA EMBOSCADA SE UBICA ACA, no al empezar la mision (19C.6).
@@ -816,7 +986,27 @@ export class SpawnManager {
         const zona = this.#zonaDelJugador(puesto.tramo, jugador);
         if (!zona) continue;
         yaBusque = true;
-        lugar = this.#lugarDeEmboscada(zona, jugador, adelante, this.esperandoLugar ?? 0);
+        /*
+         * La espera que entra acá es la DEL TRAMO cuando es el que frena.
+         *
+         * Es lo mismo que la válvula: `esperandoLugar` se reinicia cuando
+         * entra cualquiera, así que un zombi de la cuadra de adelante le
+         * aflojaba las exigencias a un tramo que no estaba esperando — y, al
+         * revés, le mantenía las exigencias duras a uno que sí.
+         */
+        const espera = frena ? this.esperandoFrenado : (this.esperandoLugar ?? 0);
+        lugar = this.#lugarDeEmboscada(zona, jugador, adelante, espera, {
+          permitirAtras: frena
+        });
+        /*
+         * EL ULTIMO RECURSO (21.1). Si el tramo que frena lleva cinco
+         * segundos sin poder encender a nadie, se pone donde haya lugar
+         * dentro de la cuadra, sin pedirle nada más.
+         *
+         * Un zombi que aparece raro es un defecto; una puerta que no abre es
+         * una partida que no se puede terminar. No son comparables.
+         */
+        if (!lugar && desesperado) lugar = this.#lugarDeUltimoRecurso(zona, jugador);
         if (!lugar) continue;
       }
 
@@ -847,18 +1037,76 @@ export class SpawnManager {
         if (!puesto.emboscada && deFrente < 0) puesto.emboscada = true;
         continue;
       }
-      // Tampoco encima del jugador: un zombi que aparece de la nada a tres
-      // metros no es tension, es una trampa.
-      if (d < (puesto.emboscada ? EMBOSCADA_MIN : 12)) continue;
+      /*
+       * TAMPOCO ENCIMA DEL JUGADOR: un zombi que aparece de la nada a tres
+       * metros no es tension, es una trampa.
+       *
+       * -----------------------------------------------------------------------
+       * 🐛 Y ACA ESTABA EL ULTIMO ZOMBI DE LA PUERTA QUE NO ABRIA (21.1)
+       * -----------------------------------------------------------------------
+       * Lo encontro la medicion, y es el caso mas tonto de los tres: **el
+       * jugador esta parado encima del lugar donde ese zombi tiene que
+       * aparecer.**
+       *
+       * La puerta esta diez metros antes del cruce, asi que el jugador pasa
+       * la pelea final de cada cuadra clavado en un punto fijo. Y un puesto
+       * sorteado a dos, ocho u once metros de ahi **no se puede encender
+       * nunca**, porque el jugador no se mueve: no tiene para que, ya llego.
+       *
+       * Medido en cinco de las quince puertas: quedaba exactamente uno sin
+       * entrar, a 2, 8, 10, 11 y 24 metros de la puerta. Es la version
+       * literal de lo que vio Gus: *"dice que quedan y no hay nadie"* — habia
+       * uno, y estaba abajo de sus pies.
+       *
+       * La salida es la que el sistema ya usaba para el fijo que quedo lejos:
+       * **se convierte en emboscada**, o sea pierde su lugar y se le busca
+       * otro. Y ahora que el tramo que frena puede entrar por detras (ver
+       * `HORDA.entradaAtras`), hay a donde mandarlo.
+       */
+      if (d < (puesto.emboscada ? EMBOSCADA_MIN : 12)) {
+        if (frena && !puesto.emboscada) puesto.emboscada = true;
+        continue;
+      }
 
       /*
-       * NUNCA A LAS ESPALDAS (19C.6). Vale para los dos tipos: el de la
-       * emboscada ya lo comprobo al elegir lugar, y el fijo lo comprueba
-       * aca. Ver `DELANTE_MINIMO`.
+       * NUNCA A LAS ESPALDAS (19C.6), con la excepcion de 21.1: el tramo que
+       * frena puede entrar por detras si entra lejos, porque a esa distancia
+       * no se lo ve aparecer. Ver `HORDA.entradaAtras`.
+       *
+       * Vale para los dos tipos: el de la emboscada ya lo comprobo al elegir
+       * lugar, y el fijo lo comprueba aca.
        */
-      if (deFrente < DELANTE_MINIMO) continue;
+      const atrasPermitido = frena && (d >= HORDA.entradaAtras || desesperado);
+      if (deFrente < DELANTE_MINIMO && !atrasPermitido) continue;
 
-      if (!puesto.emboscada && aCiegas && d < DISTANCIA_POP && seVe(lugar)) continue;
+      /*
+       * No se enciende uno CERCA Y A LA VISTA (19C.3)... salvo que sea del
+       * tramo que frena y lleve rato sin poder entrar (21.1).
+       *
+       * Era el tercer lugar donde el reloj global tapaba el problema: un
+       * puesto fijo del tramo frenado, a quince metros y a la vista, se
+       * posponía **para siempre**, porque `esperandoLugar` se reiniciaba con
+       * los zombis de las otras cuadras. Y la puerta no abre sin él.
+       *
+       * Que se vea aparecer es un defecto; una puerta que no abre es una
+       * partida que no se puede terminar.
+       */
+      const aCiegasAca = frena ? this.esperandoFrenado < ESPERA_A_CIEGAS : aCiegas;
+      if (!puesto.emboscada && aCiegasAca && d < DISTANCIA_POP && seVe(lugar)) {
+        /*
+         * Y si es del tramo que frena, el puesto **pierde su lugar**.
+         *
+         * El jugador está parado contra la puerta mirando justo ahí, y no se
+         * va a mover: ya llegó. Postergar a ese zombi "hasta que no se lo
+         * vea" es postergarlo para siempre, y la puerta no abre sin él.
+         *
+         * Convertido en emboscada entra por detrás, fuera de cuadro, y
+         * camina hasta el jugador — que es mejor juego que aparecer de la
+         * nada a veinte metros de frente.
+         */
+        if (frena) puesto.emboscada = true;
+        continue;
+      }
 
       const libre = this.reserva.find((z) => !z.activo);
       if (!libre) break;
@@ -870,6 +1118,8 @@ export class SpawnManager {
       this.enJuego.push(libre);
       // Entro uno: la espera vuelve a cero.
       this.esperandoLugar = 0;
+      // Y la del tramo frenado, sólo si el que entró es de ESE tramo.
+      if (frena) this.esperandoFrenado = 0;
 
       /*
        * Y SE CORTA ACA: uno por vez (19D.1, D-51).

@@ -628,13 +628,34 @@ test('las emboscadas salen de la calle, de frente y sin encimarse (19C.6)', asyn
   expect(salidas.length, 'no salio ni una emboscada en el primer tramo').toBeGreaterThan(3);
 
   /*
-   * 1. NUNCA A LAS ESPALDAS. Es la regla que Gus pidió y la única que la
-   *    19C.6 no afloja nunca: la cámara es cenital y va detrás del
-   *    jugador, así que lo que aparece atrás no está lejos en pantalla —
-   *    no está en pantalla.
+   * 1. NUNCA A LAS ESPALDAS **Y CERCA**, que es la regla de verdad.
+   *
+   * -------------------------------------------------------------------------
+   * ESTA PRUEBA DECIA "NUNCA ATRAS", Y LA 21.1 LA CORRIGIO
+   * -------------------------------------------------------------------------
+   * La regla la pidió Gus y es buena: la cámara es cenital y va detrás del
+   * jugador, así que lo que aparece atrás no está lejos en pantalla, no está
+   * EN pantalla.
+   *
+   * Pero escrita como "nunca atrás" **hacía imposible terminar la partida**.
+   * La esclusa (D-37) te pide matar a los de la cuadra que ya recorriste, o
+   * sea la que tenés a tus espaldas cuando llegás a la puerta: los que
+   * faltaban no podían entrar y la puerta no abría nunca. Pasaba en las
+   * quince.
+   *
+   * Lo que molesta no es que salgan de atrás: es **verlos aparecer**. Y a
+   * `HORDA.entradaAtras` metros —18, con la cámara a 14,4 en el peor caso— el
+   * zombi se enciende fuera de cuadro: no se lo ve aparecer, se lo ve llegar.
+   *
+   * Así que lo que esta prueba cuida ahora es lo que la regla siempre quiso
+   * decir: **atrás y cerca, nunca.**
    */
-  const atras = salidas.filter((s) => s.frente < 0);
-  expect(atras, `salieron emboscadas a la espalda: ${JSON.stringify(atras)}`).toEqual([]);
+  const limiteAtras = await page.evaluate(() => globalThis.game.balance.HORDA.entradaAtras);
+  const atrasYCerca = salidas.filter((s) => s.frente < 0 && s.d < limiteAtras);
+  expect(
+    atrasYCerca,
+    `salieron emboscadas atrás Y CERCA (menos de ${limiteAtras} m): ${JSON.stringify(atrasYCerca)}`
+  ).toEqual([]);
 
   /*
    * 2. Y en la calle, no adentro de una pared. Acá es donde esto vale más
@@ -657,9 +678,41 @@ test('las emboscadas salen de la calle, de frente y sin encimarse (19C.6)', asyn
   const afuera = salidas.filter((s) => s.aLaRuta > LINEA_MUNICIPAL);
   expect(afuera, `emboscadas fuera de la vereda: ${JSON.stringify(afuera)}`).toEqual([]);
 
-  // 3. Cerca, que es todo el punto: si salen lejos vuelven a ser lo de antes.
-  const lejos = salidas.filter((s) => s.d > 30);
-  expect(lejos, `emboscadas demasiado lejos: ${JSON.stringify(lejos)}`).toEqual([]);
+  /*
+   * 3. CERCA, que es todo el punto: si salen lejos vuelven a ser lo de antes
+   *    —*"están constantemente lejos y lo único que hacés es quedarte quieto,
+   *    disparar y listo"*—.
+   *
+   * -------------------------------------------------------------------------
+   * PERO "NINGUNA A MAS DE 30 m" ERA FALSO, Y LO TAPABA LA SUERTE
+   * -------------------------------------------------------------------------
+   * El sistema **ya podía** sacarlas más lejos antes de la 21.1: la válvula
+   * afloja la distancia hasta el corte entero cuando lleva siete segundos sin
+   * poder encender a nadie, y eso está escrito en `spawnManager` desde la
+   * 19C.6. La prueba pasaba porque en el primer tramo esa espera no se
+   * alcanzaba nunca.
+   *
+   * Desde la 21.1 sí se alcanza —el tramo que frena tiene permiso de entrar
+   * por detrás y de usar el último recurso— así que la afirmación hay que
+   * escribirla como es:
+   *
+   *   - **ninguna** más allá del corte de encendido, porque eso sí sería un
+   *     error: un zombi encendido fuera del alcance de la IA;
+   *   - y **la mayoría** cerca, que es lo que conserva el sentido de la
+   *     emboscada.
+   */
+  const corte = await page.evaluate(() => globalThis.game.balance.PERF.zombieCullDistance);
+  const fueraDeAlcance = salidas.filter((s) => s.d > corte);
+  expect(
+    fueraDeAlcance,
+    `emboscadas fuera del alcance de la IA (${corte} m): ${JSON.stringify(fueraDeAlcance)}`
+  ).toEqual([]);
+
+  const cerca = salidas.filter((s) => s.d <= 30);
+  expect(
+    cerca.length / salidas.length,
+    `sólo ${cerca.length} de ${salidas.length} salieron cerca: la emboscada dejó de obligar a moverse`
+  ).toBeGreaterThanOrEqual(0.5);
 });
 
 /**

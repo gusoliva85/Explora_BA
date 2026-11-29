@@ -7919,6 +7919,116 @@ primero: **que el juego se pueda terminar.**
 
 ---
 
+## 21.1 — La puerta que no abría eran CUATRO bugs, y los encontró la prueba de a uno
+
+**29/11/2026.** El bug que Gus reportó —*"llego al portón y la puerta siempre
+está cerrada"*— no era un bug. Eran cuatro, apilados, y ninguno se podía ver
+desde el juego porque todos producen exactamente el mismo síntoma: el cartel
+dice que quedan y no hay nadie.
+
+La prueba se escribió **antes** de tocar una línea, y cada vez que arreglaba
+uno, la prueba destapaba el siguiente. Esa es toda la historia de la tarea.
+
+### Lo que medía la prueba
+
+Para cada uno de los quince controles: poner a Gus contra la puerta, matar
+todo lo que aparezca y esperar. Si la puerta abre, el tramo se puede limpiar.
+Primera corrida: **ninguna de las quince abrió.**
+
+### Bug 1 — Dos reglas correctas que juntas trancan la partida
+
+La esclusa (D-37) te pide matar a todos los de tu tramo, y el tramo es la
+cuadra que **ya recorriste**: cuando estás contra la puerta, está a tus
+espaldas. Y la emboscada (19C.6) prohíbe que un zombi aparezca a tus
+espaldas, porque la cámara es cenital y va detrás de Gus.
+
+Las dos son buenas. Juntas dicen que los que faltan sólo pueden aparecer
+adelante, y adelante es otra cuadra.
+
+**La salida fue releer para qué existía la prohibición.** Lo que molesta no es
+que salgan de atrás: es **verlos aparecer**. La cámara se sienta 7 m detrás de
+Gus y hasta 14,4 si el jugador la aleja, así que a 18 m por detrás el zombi se
+enciende fuera de cuadro: no se lo ve aparecer, **se lo ve llegar**. La regla
+verdadera nunca fue *"nunca a las espaldas"* sino *"que no se vea aparecer"*, y
+escribirla por lo que importa la cumple mejor que antes.
+
+El número arrancó en 25 m por prudencia y la medición dijo que sobraba: quedaban
+fijos a 20, 22, 23 y 24 m que no podían entrar **estando fuera de pantalla
+igual**. Un número prudente que traba la partida no es prudente.
+
+### Bug 2 — El caudal se lo comían los zombis inalcanzables
+
+Éste lo había metido yo esa misma mañana, con el caudal de D-51. El caudal es
+**uno solo para todo el mapa** —a propósito: lo que el jugador siente es
+cuántos se le juntan encima, no de qué cuadra son— y el gestor recorría los
+puestos en el orden de la lista.
+
+Con el jugador parado contra una puerta cerrada, eso significa que **los zombis
+de la cuadra de adelante, a los que no puede ni llegar, se quedaban con el
+turno de entrada de los que tiene que matar**. Medido: doce segundos matando
+todo y el tramo seguía con seis sin entrar, mientras entraban y morían tres de
+la cuadra siguiente.
+
+Ahora el tramo que frena tiene prioridad. Y los relojes también se separaron:
+`esperandoLugar` se reinicia cuando entra cualquiera, así que un zombi de otra
+cuadra le reiniciaba la cuenta al tramo que estaba esperando. Hay un segundo
+reloj que sólo mira al tramo que frena, y es el que gobierna las válvulas.
+
+### Bug 3 — Los cadáveres se quedaban con su entidad para siempre
+
+El más grave de los cuatro, y el que rompe cualquier partida larga.
+
+Un zombi muerto sigue activo unos segundos: es el cadáver en el piso. Y la
+regla 2 del gestor dice que **un zombi lejos no se actualiza**, que para un
+vivo es correcto. Para un muerto significa que su temporizador no avanza: **no
+termina de desarmarse nunca y no devuelve su entidad.** La rama que apagaba a
+los lejanos sólo miraba a los vivos.
+
+Con una reserva de veintiocho entidades, después de tres o cuatro cuadras no
+quedaba ni una libre y **dejaba de aparecer gente en todo el juego**. La prueba
+lo mostró clarísimo: del control 11 en adelante, once de once sin entrar.
+
+Esto estaba desde que existen los cadáveres y nadie lo vio, porque jugando se
+siente como "esta cuadra está tranquila".
+
+### Bug 4 — El último zombi estaba abajo de los pies del jugador
+
+El más tonto, y el que más me costó encontrar porque busqué en el lugar
+equivocado tres veces.
+
+La puerta está diez metros antes del cruce, así que el jugador pasa la pelea
+final de cada cuadra **clavado en un punto fijo**. Y hay una regla justa que
+dice que un zombi no se enciende a menos de doce metros, porque aparecer en la
+cara no es tensión, es una trampa.
+
+Un puesto sorteado a dos, ocho u once metros de la puerta **no se puede
+encender nunca**: el jugador no se mueve de ahí, no tiene para qué, ya llegó.
+
+Lo encontré sólo cuando la prueba imprimió los pendientes con su distancia:
+**2, 8, 10, 11 y 24 metros**. Es la versión literal de lo que vio Gus —*"dice
+que quedan y no hay nadie"*—: había uno, y estaba abajo de sus pies.
+
+La salida es la que el sistema ya usaba para el fijo que quedó lejos: **pierde
+su lugar y se le busca otro.** Y lo mismo para el que está a la vista: si el
+jugador está parado mirando el punto donde ese zombi tiene que aparecer,
+postergarlo "hasta que no lo vea" es postergarlo para siempre.
+
+### Lo que esta tarea deja escrito
+
+**Un síntoma no es un bug.** "La puerta no abre" era cuatro cosas distintas, y
+tres de ellas yo las habría jurado imposibles: la regla de la cámara estaba
+bien pensada, el caudal lo había escrito esa mañana con una razón buena, y el
+cadáver lejano era código de hace semanas que nadie había tocado.
+
+**Y lo que las destapó no fue pensar, fue medir.** Cada vez que arreglaba una,
+la prueba volvía a fallar y el dato nuevo señalaba la siguiente. Sin la prueba
+habría arreglado la primera, lo habría probado una vez con suerte, y habría
+informado que estaba resuelto.
+
+Esa es la regla nueva de la fase, y acá se pagó sola.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |

@@ -540,7 +540,43 @@ export const HORDA = {
    * válidos y el que paga es el jugador, esperando a un zombi que no puede
    * entrar y a una puerta que no abre.
    */
-  lugaresRecordados: 3
+  lugaresRecordados: 3,
+
+  /**
+   * ===========================================================================
+   * A QUE DISTANCIA PUEDE ENTRAR UNO POR DETRAS. **18 m** (21.1)
+   * ===========================================================================
+   * Sólo para el tramo cuya puerta está frenando al jugador, y es lo que
+   * destrabó el bug que impedía terminar la partida: la esclusa te pide matar
+   * a los de la cuadra que **quedó atrás**, y la regla de la emboscada
+   * prohibía que un zombi apareciera a tus espaldas. Los que faltaban no
+   * podían entrar y la puerta no abría nunca.
+   *
+   * ---------------------------------------------------------------------------
+   * LA REGLA NUNCA FUE "NUNCA ATRAS": ERA "QUE NO SE VEA APARECER"
+   * ---------------------------------------------------------------------------
+   * Lo que molesta es **verlos aparecer**. La cámara se sienta 7 m detrás de
+   * Gus y hasta 14,4 m si el jugador la aleja al máximo (D-23), así que un
+   * punto a 18 m detrás de Gus está, en el peor caso, 3,6 m detrás del ojo de
+   * la cámara: **fuera de cuadro**. No se lo ve aparecer, se lo ve llegar, que
+   * es justo lo que la 19C.3 buscaba.
+   *
+   * Empezó en 25 por prudencia y la medición dijo que sobraba: quedaban
+   * puestos a 20, 22, 23 y 24 m que no podían entrar **estando fuera de la
+   * pantalla igual**. Un número prudente que traba la partida no es prudente.
+   */
+  entradaAtras: 18,
+
+  /**
+   * Segundos con la puerta cerrada y sin poder meter a nadie de ese tramo
+   * antes de ponerlo donde haya lugar.
+   *
+   * Es el último recurso y tiene que existir: **un juego que no se puede
+   * terminar es peor que un zombi que aparece raro.** Cinco segundos es más de
+   * lo que tarda cualquiera de los otros caminos y menos de lo que tarda un
+   * jugador en pensar que el juego se colgó.
+   */
+  esperaPuerta: 5
 };
 
 export const NOISE = {
