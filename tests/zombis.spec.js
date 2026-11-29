@@ -390,3 +390,84 @@ test('el presupuesto de pantalla no se dispara', async ({ page }) => {
   expect(medida.dibujo, 'las llamadas de dibujo se dispararon').toBeLessThan(520);
   expect(medida.primitivas, 'las primitivas se dispararon').toBeLessThan(400000);
 });
+
+/**
+ * ===========================================================================
+ * ¿ENTRA EL ZOMBI DE VERDAD EN EL PRESUPUESTO? (22.6, medicion previa)
+ * ===========================================================================
+ * El modelo del banco tiene **14.572 triangulos**, y el tope de zombis vivos
+ * a la vez es 22. Eso son 320.000 triangulos de zombis, contra los 64.000 que
+ * cuesta el mundo entero.
+ *
+ * Esta prueba no integra nada: **mide antes de invertir**. Instancia el modelo
+ * tantas veces como zombis puede haber y mira que pasa con las llamadas de
+ * dibujo y con el cuadro. Si no entra, la respuesta no es "probemos igual":
+ * es reducir el modelo o quedarse con la geometria, y el dato lo dice antes
+ * de reescribir el zombi entero.
+ */
+test('el modelo del zombi entra en el presupuesto, o no', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#btn-start').click();
+  await expect(page.locator('#screen-hud')).toBeVisible();
+
+  const medida = await page.evaluate(async () => {
+    const g = globalThis.game;
+    const pc = g.pc;
+
+    const medir = () =>
+      new Promise((listo) => {
+        let t = 0;
+        let peor = 0;
+        const paso = (dt) => {
+          t += dt;
+          peor = Math.max(peor, dt * 1000);
+          if (t > 2.5) {
+            g.app.off('update', paso);
+            listo({
+              dibujo: g.app.stats.drawCalls?.total ?? 0,
+              primitivas: g.app.stats.frame?.primitives ?? 0,
+              peorCuadroMs: +peor.toFixed(1)
+            });
+          }
+        };
+        g.app.on('update', paso);
+      });
+
+    const antes = await medir();
+
+    // El modelo, instanciado tantas veces como zombis puede haber a la vez.
+    const asset = g.app.assets.find('zombi.glb') ??
+      [...g.app.assets.filter((a) => (a.file?.url ?? '').includes('zombi'))][0];
+    if (!asset) return { error: 'el modelo del zombi no está cargado' };
+
+    const puestos = [];
+    const p = g.player.position;
+    const tope = g.balance.PERF.maxActiveZombies;
+    for (let i = 0; i < tope; i++) {
+      const e = asset.resource.instantiateRenderEntity();
+      const ang = (i / tope) * Math.PI * 2;
+      e.setLocalScale(1.75 / 2, 1.75 / 2, 1.75 / 2);
+      e.setPosition(p.x + Math.cos(ang) * 12, 0, p.z + Math.sin(ang) * 12);
+      g.app.root.addChild(e);
+      puestos.push(e);
+    }
+
+    const despues = await medir();
+    for (const e of puestos) e.destroy();
+
+    return { antes, despues, cuantos: tope };
+  });
+
+  if (medida.error) throw new Error(medida.error);
+
+  console.log(
+    `[zombi] con ${medida.cuantos} modelos: ` +
+    `${medida.antes.dibujo} → ${medida.despues.dibujo} llamadas · ` +
+    `${medida.antes.primitivas} → ${medida.despues.primitivas} primitivas · ` +
+    `peor cuadro ${medida.antes.peorCuadroMs} → ${medida.despues.peorCuadroMs} ms`
+  );
+
+  // Lo unico que esta prueba afirma es que la medicion ocurrio: el numero se
+  // lee y se decide con el. El tope real lo fija la fase 26.
+  expect(medida.despues.primitivas).toBeGreaterThan(medida.antes.primitivas);
+});

@@ -25,6 +25,21 @@ sin haberlo cargado y visto en pantalla.
 | SUV | ídem | Quaternius | **CC0** | `public/modelos/auto-suv.glb` (171 KB) | ✅ | Auto abandonado |
 | Cop | ídem | Quaternius | **CC0** | `public/modelos/auto-patrulla.glb` (169 KB) | ✅ | Patrullero, 12 % de los autos |
 
+| skeleton-zombie-mobile | skeleton-zombie-free 1.0.0 | **Blaine Ritz / Winged Relay** | Propia: uso comercial **embebido**, crédito opcional. **No redistribuir como pack** | `public/modelos/zombi.glb` (1,22 MB) | ⏳ cargado, **sin usar todavía** | Ver la nota de abajo |
+| Pistol_1…6 y Revolver_1…5 | Ultimate Gun Pack | **Quaternius** | **CC0** | `public/modelos/armas/*.glb` (684 KB los once) | ✅ en `armas.html` | **Temporales**: diez se borran cuando Gus elija |
+
+**El zombi, y por qué está cargado pero no se usa (22.6).** Se midió antes de
+integrarlo, y el dato dijo que no entra: el modelo tiene **14.572 triángulos**,
+y con los 22 zombis que puede haber a la vez son **633.000 triángulos contra
+los 62.000 que cuesta el mundo entero**. Diez veces el mundo, en zombis.
+
+Lo que queda anotado para cuando se retome: o un modelo low-poly de verdad
+—los del banco que lo son, los KayKit, son esqueletos de fantasía y rompen el
+barrio— o un **nivel de detalle**: el modelo para los que están cerca y la
+geometría de hoy para los lejanos. La geometría actual, además, no es un
+placeholder cualquiera: su verde está medido para no confundirse con el de los
+árboles y hay pruebas que lo fijan.
+
 **Los siete autos (22.7).** Convertidos del OBJ del pack con
 `tools/obj-a-glb.mjs`: el `.fbx` necesitaba Blender, pero el OBJ es texto y su
 MTL trae colores planos, que es lo que este juego usa. **Vienen en metros** —el

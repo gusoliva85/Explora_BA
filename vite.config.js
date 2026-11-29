@@ -23,7 +23,17 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        estilo: 'estilo.html'
+        estilo: 'estilo.html',
+        /*
+         * La lámina de las once armas (22.5). Se compila con el juego por el
+         * mismo motivo que el banco visual: Gus la tiene que poder abrir
+         * **desde el celular**, que es donde va a decidir, y una página que
+         * sólo existe en desarrollo no se abre desde ningún teléfono.
+         *
+         * Se va cuando elija: con el arma decidida, las otras diez salen de
+         * `public/modelos/armas/` y esta página deja de tener para qué.
+         */
+        armas: 'armas.html'
       }
     }
   },

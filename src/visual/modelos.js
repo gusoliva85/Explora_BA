@@ -37,8 +37,22 @@ import { VERDE } from './paleta.js';
 
 /** Lo que hay que tener cargado antes de empezar. */
 export const CATALOGO = [
-  { nombre: 'arbol-01', url: '/modelos/arbol-01.glb' },
-  { nombre: 'arbol-02', url: '/modelos/arbol-02.glb' },
+  /*
+   * `armonizar` lleva los materiales del modelo a la paleta del juego, y
+   * **sólo lo piden los árboles**.
+   *
+   * No es un detalle: la función empuja hacia el verde del juego cualquier
+   * material cuyo tono sea verde, y los autos del pack traen uno verde. Sin
+   * esta marca, el auto verde saldría del color de una copa de árbol — y el
+   * error sería invisible en una captura donde toque un auto naranja.
+   *
+   * El árbol lo necesita porque viene de otro autor con un verde más ácido
+   * que el medido de la referencia, y puesto en la calle le gana en atención
+   * a los objetos de misión. El auto no: su color es información (el taxi) o
+   * variedad.
+   */
+  { nombre: 'arbol-01', url: '/modelos/arbol-01.glb', armonizar: true },
+  { nombre: 'arbol-02', url: '/modelos/arbol-02.glb', armonizar: true },
 
   /*
    * -------------------------------------------------------------------------
@@ -63,7 +77,19 @@ export const CATALOGO = [
   { nombre: 'auto-03', url: '/modelos/auto-03.glb' },
   { nombre: 'auto-04', url: '/modelos/auto-04.glb' },
   { nombre: 'auto-suv', url: '/modelos/auto-suv.glb' },
-  { nombre: 'auto-patrulla', url: '/modelos/auto-patrulla.glb' }
+  { nombre: 'auto-patrulla', url: '/modelos/auto-patrulla.glb' },
+
+  /*
+   * El zombi (22.6). Viene **sin su textura de color**, y eso es diseño y no
+   * ahorro: el verde del zombi está medido para que NO sea el verde de los
+   * árboles —si compartieran tono, un zombi parado contra un cantero
+   * desaparecería— y hay pruebas que lo fijan. La textura del pack rompería
+   * esa separación.
+   *
+   * De paso pesa 1,22 MB en vez de 3,97: el adelgazador le saca el relieve,
+   * la metalness y el color, y le deja los 21 huesos y las 6 animaciones.
+   */
+  { nombre: 'zombi', url: '/modelos/zombi.glb' }
 ];
 
 /** Los autos que puede elegir el generador, sin el taxi ni el patrullero. */
@@ -109,7 +135,7 @@ function medir(entidad) {
 export function precargar(app) {
   return Promise.all(
     CATALOGO.map(
-      ({ nombre, url }) =>
+      ({ nombre, url, armonizar: llevarAPaleta }) =>
         new Promise((listo) => {
           app.assets.loadFromUrl(url, 'container', (err, asset) => {
             if (err || !asset) {
@@ -120,7 +146,12 @@ export function precargar(app) {
               return;
             }
             const sonda = asset.resource.instantiateRenderEntity();
-            armonizar(sonda);
+            /*
+             * Ojo: los materiales son del ASSET, no de la instancia. Tocarlos
+             * acá los cambia para todas las copias, que es justo lo que se
+             * quiere para el árbol y lo que arruinaría al auto.
+             */
+            if (llevarAPaleta) armonizar(sonda);
             app.root.addChild(sonda);
             const { alto, baseY } = medir(sonda);
             sonda.destroy();

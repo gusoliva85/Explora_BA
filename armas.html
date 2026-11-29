@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Explorar BA — Elegí el arma de Gus</title>
+
+  <!--
+    ===========================================================================
+    LA LAMINA DE LAS ONCE ARMAS (22.5)
+    ===========================================================================
+    Seis pistolas y cinco revólveres del Ultimate Gun Pack (CC0), convertidos
+    del OBJ con `tools/obj-a-glb.mjs`.
+
+    Esto existe porque **la decisión es de Gus** y una captura no alcanza: un
+    arma se juzga girándola, y sobre todo **se juzga al tamaño al que se va a
+    ver**, que son unos ocho píxeles desde la cámara del juego. Por eso cada
+    arma se muestra dos veces: grande para mirarla, y en la silueta chica de
+    abajo, que es lo que el jugador va a ver de verdad.
+
+    Se abre desde el celular, igual que el juego. Elegís un número y listo.
+  -->
+  <style>
+    :root {
+      --tinta: #f2f5f8;
+      --apagado: #9aa6b4;
+      --borde: rgba(255, 255, 255, 0.12);
+      --ambar: #ffb627;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: #11141a;
+      color: var(--tinta);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    header {
+      padding: 20px 16px 8px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.08em; }
+    p { margin: 0 0 4px; color: var(--apagado); font-size: 13px; line-height: 1.6; }
+    .grilla {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      padding: 12px 16px 40px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .arma {
+      border: 1px solid var(--borde);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      overflow: hidden;
+    }
+    .arma canvas { display: block; width: 100%; height: 150px; }
+    .pie {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 8px 10px 10px;
+      font-size: 12px;
+    }
+    .nombre { font-weight: 700; letter-spacing: 0.04em; }
+    .dato { color: var(--apagado); font-size: 11px; }
+    .chica {
+      display: block;
+      margin: 0 auto 8px;
+      image-rendering: pixelated;
+      border: 1px solid var(--borde);
+      border-radius: 4px;
+      background: #2b2b2b;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ELEGÍ EL ARMA DE GUS</h1>
+    <p>
+      Once del banco: seis pistolas y cinco revólveres. Todas giran solas.
+      <b>El cuadradito de abajo de cada una es el tamaño real al que la vas a
+      ver jugando</b>, desde la cámara del juego — por eso está, porque un arma
+      que se ve hermosa de cerca puede ser una astilla gris en la partida.
+    </p>
+    <p>Decime el número y la pongo en la mano de Gus.</p>
+  </header>
+  <div class="grilla" id="grilla"></div>
+
+  <script type="module">
+    import * as pc from 'playcanvas';
+
+    const ARMAS = [
+      ['pistola-1', 'Pistola 1'],
+      ['pistola-2', 'Pistola 2'],
+      ['pistola-3', 'Pistola 3'],
+      ['pistola-4', 'Pistola 4'],
+      ['pistola-5', 'Pistola 5'],
+      ['pistola-6', 'Pistola 6'],
+      ['revolver-1', 'Revólver 1'],
+      ['revolver-2', 'Revólver 2'],
+      ['revolver-3', 'Revólver 3'],
+      ['revolver-4', 'Revólver 4'],
+      ['revolver-5', 'Revólver 5']
+    ];
+
+    const grilla = document.getElementById('grilla');
+
+    for (const [archivo, nombre] of ARMAS) {
+      const caja = document.createElement('div');
+      caja.className = 'arma';
+
+      const canvas = document.createElement('canvas');
+      caja.appendChild(canvas);
+
+      const chica = document.createElement('canvas');
+      chica.className = 'chica';
+      chica.width = 24;
+      chica.height = 24;
+      chica.style.width = '48px';
+      chica.style.height = '48px';
+      caja.appendChild(chica);
+
+      const pie = document.createElement('div');
+      pie.className = 'pie';
+      const n = document.createElement('span');
+      n.className = 'nombre';
+      n.textContent = nombre;
+      const d = document.createElement('span');
+      d.className = 'dato';
+      d.textContent = '…';
+      pie.append(n, d);
+      caja.appendChild(pie);
+
+      grilla.appendChild(caja);
+
+      const app = new pc.Application(canvas, {});
+      app.setCanvasFillMode(pc.FILLMODE_NONE);
+      app.setCanvasResolution(pc.RESOLUTION_AUTO);
+      app.start();
+
+      const camara = new pc.Entity('camara');
+      camara.addComponent('camera', {
+        clearColor: new pc.Color(0.17, 0.18, 0.21),
+        fov: 32
+      });
+      camara.setPosition(0.55, 0.3, 0.75);
+      camara.lookAt(0, 0.02, 0);
+      app.root.addChild(camara);
+
+      const sol = new pc.Entity('sol');
+      sol.addComponent('light', {
+        type: 'directional',
+        intensity: 1.5,
+        color: new pc.Color(1, 0.97, 0.9)
+      });
+      sol.setEulerAngles(55, 30, 0);
+      app.root.addChild(sol);
+
+      const relleno = new pc.Entity('relleno');
+      relleno.addComponent('light', {
+        type: 'directional',
+        intensity: 0.5,
+        color: new pc.Color(0.7, 0.8, 1)
+      });
+      relleno.setEulerAngles(-20, -140, 0);
+      app.root.addChild(relleno);
+
+      const pivote = new pc.Entity('pivote');
+      app.root.addChild(pivote);
+
+      app.assets.loadFromUrl(`/modelos/armas/${archivo}.glb`, 'container', (err, asset) => {
+        if (err || !asset) {
+          d.textContent = 'no cargó';
+          return;
+        }
+        const e = asset.resource.instantiateRenderEntity();
+
+        /*
+         * Se escala al largo de una pistola de verdad: 22 cm.
+         *
+         * El pack viene ocho veces más grande —1,82 m de largo— y eso no es un
+         * error del pack sino una escala distinta. Medirlo y escalarlo es lo
+         * que manda D-39: todo el arte del juego está medido contra una puerta
+         * de 2,10 m, y un arma de dos metros rompería esa referencia.
+         */
+        const caja3d = new pc.BoundingBox();
+        let primera = true;
+        e.forEach((h) => {
+          if (!h.render) return;
+          for (const mi of h.render.meshInstances) {
+            if (primera) { caja3d.copy(mi.aabb); primera = false; }
+            else caja3d.add(mi.aabb);
+          }
+        });
+        const h = caja3d.halfExtents;
+        const largo = Math.max(h.x, h.y, h.z) * 2;
+        const escala = 0.22 / (largo || 1);
+        e.setLocalScale(escala, escala, escala);
+        e.setLocalPosition(
+          -caja3d.center.x * escala,
+          -caja3d.center.y * escala,
+          -caja3d.center.z * escala
+        );
+        pivote.addChild(e);
+
+        let tris = 0;
+        e.forEach((h) => {
+          if (!h.render) return;
+          for (const mi of h.render.meshInstances) {
+            tris += mi.mesh.primitive[0].count / 3;
+          }
+        });
+        d.textContent = `${Math.round(tris)} tri`;
+
+        // La silueta chica: lo que el jugador ve de verdad.
+        const ctx = chica.getContext('2d');
+        const dibujar = () => {
+          ctx.clearRect(0, 0, 24, 24);
+          ctx.drawImage(canvas, 0, 0, 24, 24);
+          requestAnimationFrame(dibujar);
+        };
+        requestAnimationFrame(dibujar);
+      });
+
+      app.on('update', (dt) => {
+        pivote.rotate(0, dt * 42, 0);
+      });
+    }
+  </script>
+</body>
+</html>
