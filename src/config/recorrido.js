@@ -31,10 +31,26 @@ import { UBICACIONES } from './ubicaciones.js';
 export const CUADRA = 100;
 
 /**
- * Cuantas cuadras hay entre dos puertas. Lo pidio Gus el 8/11: siete
- * controles repartidos parejo sobre el recorrido entero.
+ * ===========================================================================
+ * CUANTAS CUADRAS HAY ENTRE DOS PUERTAS. **UNA** (19D.3, D-50)
+ * ===========================================================================
+ * Eran dos, y las pidio Gus el 8/11 con D-46: siete controles repartidos
+ * parejo sobre el recorrido entero. El 28/11, despues de jugarlo, pidio lo
+ * contrario: *"quiero que la fase, en vez de durar 200 metros, que es mas o
+ * menos dos cuadras, sea una cuadra nada mas, 100 metros. Que ahi se
+ * termine."*
+ *
+ * Y es mejor por un motivo que no es la duracion. **Un tramo de dos cuadras
+ * puede doblar una esquina**, y entonces la esclusa (D-37) le pide al jugador
+ * limpiar un pedazo de calle que ya dejo atras: el contador dice «quedan 2» y
+ * los dos estan a ciento cincuenta metros, del otro lado de una esquina que
+ * no se ve desde la puerta. Con una cuadra, **todo lo que hay que matar esta
+ * en la recta que el jugador esta mirando.**
+ *
+ * Las dieciseis cuadras y los 1.600 m de D-46 no se tocan. Lo que cambia es
+ * cada cuantos metros hay una puerta: de 7 controles a **15**.
  */
-export const CUADRAS_POR_TRAMO = 2;
+export const CUADRAS_POR_TRAMO = 1;
 
 /**
  * ===========================================================================

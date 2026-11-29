@@ -36,9 +36,51 @@ function alEjeDeLaCalle(x, z) {
 }
 
 describe('cuales y cuantos', () => {
-  it('hay uno por cada lugar que vale: inicio, los de Gus, las puertas y la meta', () => {
-    const deGus = TRAZADO.filter((p) => p.real).length;
-    expect(CARTELES).toHaveLength(1 + deGus + puertas().length - 1);
+  it('entran siempre el arranque, los cuatro de Gus y la meta', () => {
+    /*
+     * Son los que tienen un número de calle de verdad, y son
+     * irremplazables: los dio Gus (D-40, D-41).
+     */
+    const irremplazables = TRAZADO.filter((p, i) => i === 0 || p.real);
+    const textos = CARTELES.map((c) => c.args.texto);
+    expect(irremplazables.length).toBeGreaterThanOrEqual(5);
+    for (const p of irremplazables) {
+      const esperado = p.real ? p.dir : 'Av. Independencia 3250';
+      expect(textos, `falta el de la cuadra ${p.cuadra}`).toContain(esperado);
+    }
+  });
+
+  it('las puertas llenan los huecos, y son menos que las puertas', () => {
+    /*
+     * Iban en TODAS las puertas, y estaba bien mientras fueran siete: una
+     * cada doscientos metros. Con el tramo de una cuadra (D-50) son quince, y
+     * ese mismo filtro habría puesto **un cartel en cada esquina** — o sea
+     * habría borrado lo único que los hace valer algo (D-40).
+     */
+    expect(CARTELES.length).toBeLessThan(puertas().length);
+    expect(CARTELES.length).toBeGreaterThan(5);
+  });
+
+  it('no hay dos carteles en cuadras seguidas', () => {
+    /*
+     * La propiedad que la 18.10 buscaba cuando los diseñó —*"uno cada 120 m,
+     * y nunca dos seguidos, así que el que aparece vale algo"*— y que el
+     * cambio de D-50 estuvo a punto de borrar en silencio: **nadie la había
+     * escrito como prueba porque con siete puertas se cumplía sola.**
+     *
+     * Y la encontró esta prueba apenas existió: con el filtro viejo quedaban
+     * dos carteles a sesenta y cinco metros en el arranque mismo.
+     */
+    const cuadras = CARTELES.map((c) => c.cuadra ?? null);
+    const conCuadra = cuadras.filter((c) => c !== null);
+    expect(conCuadra).toHaveLength(CARTELES.length);
+    conCuadra.sort((a, b) => a - b);
+    for (let i = 1; i < conCuadra.length; i++) {
+      expect(
+        conCuadra[i] - conCuadra[i - 1],
+        `carteles en las cuadras ${conCuadra[i - 1]} y ${conCuadra[i]}`
+      ).toBeGreaterThan(1);
+    }
   });
 
   it('el primero dice de donde sale Gus', () => {

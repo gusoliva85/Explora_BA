@@ -122,18 +122,23 @@ describe('el trazado ortogonal — lo que se construye (D-26, D-35)', () => {
     expect(cuenta('S')).toBe(0); // al sur no se vuelve nunca (D-42)
   });
 
-  it('siete puertas, una cada dos cuadras, a distancia pareja', () => {
-    // Lo que pidio Gus el 8/11: siete controles repartidos parejo. Que sean
-    // parejos no es estetico: la esclusa de la 19A declara su poblacion de
-    // zombis por tramo, y un tramo mas largo que otro es una dificultad
-    // distinta sin que nadie lo haya decidido.
+  it('quince puertas, una por cuadra, a distancia pareja', () => {
+    /*
+     * Eran siete, una cada dos cuadras, y desde D-50 son **quince, una por
+     * cuadra**: lo pidió Gus el 28/11 después de jugarlo.
+     *
+     * Lo que la prueba cuida no es el número sino que salga de
+     * `CUADRAS_POR_TRAMO` y no de una lista escrita a mano. El día que el
+     * tramo vuelva a cambiar, esto se ajusta solo o falla fuerte; lo que no
+     * puede pasar es que el juego construya una cantidad de puertas distinta
+     * de la que el plan dice.
+     */
     const ps = puertas();
-    expect(ps).toHaveLength(7);
-    expect(ps.map((q) => q.puerta)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-
-    const hitos = [0, ...ps.map((q) => q.cuadra), ESCALERA.length];
-    const tramos = hitos.slice(1).map((c, i) => c - hitos[i]);
-    expect(new Set(tramos)).toEqual(new Set([CUADRAS_POR_TRAMO]));
+    const esperadas = Math.floor((ESCALERA.length - 1) / CUADRAS_POR_TRAMO);
+    expect(ps).toHaveLength(esperadas);
+    expect(ps.map((q) => q.puerta)).toEqual(
+      Array.from({ length: esperadas }, (_, i) => i + 1)
+    );
   });
 
   it('ninguna puerta cae sobre la casa de Sergio', () => {

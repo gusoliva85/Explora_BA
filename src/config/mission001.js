@@ -9,8 +9,8 @@ import { rumboHacia } from '../core/rumbo.js';
  * De **Av. Independencia 3250 a Billinghurst 250**: el recorrido real de
  * Gus, caminado por las calles que existen, **entero** (D-46).
  *
- * Dieciséis cuadras de cien metros, 1.600 m, diecisiete esquinas y siete
- * puertas repartidas una cada dos cuadras. No es una evocación ni una
+ * Dieciséis cuadras de cien metros, 1.600 m, diecisiete esquinas y quince
+ * puertas, una por cuadra (D-50). No es una evocación ni una
  * compresión: es el recorrido, con los nombres que figuran en
  * OpenStreetMap.
  *
@@ -69,7 +69,7 @@ const route = TRAZADO.map((p) => ({
  * ===========================================================================
  * Diez metros antes del cruce, sobre la calle por la que venís.
  *
- * **No va en la esquina.** Dos de los siete controles caen en esquinas con
+ * **No va en la esquina.** Varios controles caen en esquinas con
  * giro, y una puerta atravesada en un cruce cierra cuatro calles en vez de
  * una: el jugador no entiende cuál de las cuatro le importa.
  *
@@ -106,7 +106,7 @@ function puntoDePuerta(p) {
 }
 
 /**
- * Los siete controles: uno por puerta, cada dos cuadras (D-46).
+ * Los controles: uno por puerta, **uno por cuadra** (D-46, D-50).
  *
  * ---------------------------------------------------------------------------
  * EL CONTROL **ES** LA PUERTA, Y HASTA LA 19C.5 NO LO ERA
@@ -222,7 +222,7 @@ const blocks = TRAZADO.slice(1).map((p) => {
 });
 
 /**
- * Las zonas de zombis: **una por tramo**, ocho en total (18.9, D-46).
+ * Las zonas de zombis: **una por cuadra**, dieciséis (18.9, D-46, D-50).
  *
  * ---------------------------------------------------------------------------
  * CADA ZONA DECLARA SU TRAMO, Y ESO ES NUEVO
@@ -241,14 +241,47 @@ const blocks = TRAZADO.slice(1).map((p) => {
 const TRAMOS = PUERTAS.length + 1;
 
 /**
- * La curva de dificultad, por tramo.
- *
+ * ===========================================================================
+ * LA CURVA DE DIFICULTAD, POR TRAMO
+ * ===========================================================================
  * El primero flojo —hay que dejar aprender a moverse, y con el combate
  * automático lo que se aprende es *cuándo frenar*, que es más sutil que
  * apretar un botón— y el último aflojando: llegar a lo de Sergio tiene que
  * sentirse como llegar, no como una pared. El más duro es el anteúltimo.
+ *
+ * ---------------------------------------------------------------------------
+ * ERA UNA LISTA DE OCHO NUMEROS A MANO, Y CON D-50 SE ROMPIO
+ * ---------------------------------------------------------------------------
+ * `[0.25, 0.45, 0.6, 0.7, 0.8, 0.88, 0.95, 0.75]`: ocho valores para ocho
+ * tramos. Con el tramo de una cuadra hay **dieciséis**, así que a partir del
+ * noveno la lista devolvía `undefined` y el respaldo ponía 0,8 — o sea que la
+ * mitad del recorrido habría tenido la misma dificultad y la curva habría
+ * dejado de existir justo donde tiene que apretar.
+ *
+ * Y no se arregla escribiendo dieciséis números a mano, porque el día que el
+ * recorrido cambie otra vez se rompe igual y en silencio. **La curva es una
+ * forma, no una lista**, así que se escribe como forma: sube parejo del piso
+ * al techo y el último afloja.
  */
-const CURVA = [0.25, 0.45, 0.6, 0.7, 0.8, 0.88, 0.95, 0.75];
+const CURVA_PISO = 0.25;
+const CURVA_TECHO = 0.95;
+/** Cuánto afloja el último tramo, como fracción de lo que subió. */
+const CURVA_LLEGADA = 0.75;
+
+/**
+ * El peso del tramo `i` de `n`.
+ *
+ * @param {number} i de 0 a n-1
+ * @param {number} n cuántos tramos tiene el recorrido
+ */
+function pesoDeTramo(i, n) {
+  if (n <= 1) return CURVA_TECHO;
+  // El anteúltimo es el más duro; el último afloja.
+  const duros = n - 1;
+  const t = Math.min(1, i / Math.max(1, duros - 1));
+  const subida = CURVA_PISO + (CURVA_TECHO - CURVA_PISO) * t;
+  return i === n - 1 ? CURVA_PISO + (CURVA_TECHO - CURVA_PISO) * CURVA_LLEGADA : subida;
+}
 
 /**
  * ===========================================================================
@@ -275,7 +308,7 @@ const CURVA = [0.25, 0.45, 0.6, 0.7, 0.8, 0.88, 0.95, 0.75];
 const zonas = TRAZADO.slice(1).map((hasta, i) => {
   const desde = TRAZADO[i];
   const tramo = Math.floor(i / CUADRAS_POR_TRAMO);
-  const peso = CURVA[tramo] ?? 0.8;
+  const peso = pesoDeTramo(tramo, TRAMOS);
 
   return {
     tipo: 'zombis',
@@ -304,11 +337,32 @@ const zonas = TRAZADO.slice(1).map((hasta, i) => {
 
     peso,
     /**
-     * Cuántos pone esta cuadra: la mitad de lo que pide el tramo, porque un
-     * tramo son dos cuadras.
+     * Cuántos pone esta cuadra.
      *
      * ---------------------------------------------------------------------
-     * ERAN DE 4 A 10 POR TRAMO, Y AHORA SON DE 16 A 22
+     * 4 A 10 → 16 A 22 → Y AHORA 8 A 12 (19D.3, D-50 y D-51)
+     * ---------------------------------------------------------------------
+     * Bajó, y no es que Gus se haya arrepentido de los dieciséis: es que
+     * **cambiaron las dos cosas que daban sentido a ese número.**
+     *
+     * Primero, el tramo pasó a ser **una cuadra y no dos** (D-50), así que
+     * los 16 a 22 de un tramo quedaban metidos en cien metros en vez de
+     * doscientos: el doble de densidad sin que nadie lo hubiera pedido.
+     *
+     * Y segundo, y esto es lo importante: **con el caudal (D-51) la
+     * cantidad dejó de ser lo que pone la presión.** Entran de a uno cada
+     * 2 s, así que lo que el jugador siente es el caudal; el total sólo
+     * decide **cuánto dura la cuadra**. Diez a 2 s son dieciocho segundos
+     * de entradas más lo que cueste matar al último: del orden de veinte a
+     * veinticinco segundos por cuadra, que es lo que Gus pidió cuando dijo
+     * que una cuadra tenía que terminarse.
+     *
+     * Con 22 por cuadra y cola, una cuadra duraría **cincuenta segundos** de
+     * pura cola, y eso no es difícil: es largo.
+     *
+     *   7 + peso·5, con la curva de 0,25 a 0,95 → de **8 a 12** por cuadra.
+     *
+     * Lo que sigue valiendo del razonamiento de los dieciséis:
      * ---------------------------------------------------------------------
      * **Es la perilla principal del juego** (19A.11), y la movió Gus
      * jugándolo: con cinco por tramo se podía cruzar el barrio parado.
@@ -321,20 +375,17 @@ const zonas = TRAZADO.slice(1).map((hasta, i) => {
      * Cinco zombis lentos no cuestan nada; dieciséis que aceleran al
      * verte convierten cada parada en una decisión de cuántos segundos.
      *
-     *   14 + peso·8, con la curva de 0,25 a 0,95 → de 16 a 22 por tramo.
-     *
-     * El piso es alto a propósito: el tramo flojo del principio lo sigue
-     * siendo por la **curva de llegada** —en el primero los zombis están
-     * repartidos en doscientos metros y se los encuentra de a dos—, no
-     * por el total. Un tramo con cuatro zombis no enseña a moverse: se
-     * cruza caminando y después el segundo sorprende.
+     * El piso sigue siendo alto a propósito: el tramo flojo del principio
+     * lo es por el **caudal y la curva**, no por el total. Un tramo con
+     * cuatro zombis no enseña a moverse: se cruza caminando y después el
+     * segundo sorprende.
      *
      * Lo que esto cuesta en memoria es casi nada, y conviene saber por
      * qué: un puesto son **dos números y un tramo**, no un zombi. Las
      * entidades son `PERF.maxActiveZombies + 6` y no cambian con este
      * número. Pasar de 58 puestos a 156 son 98 objetos de tres campos.
      */
-    cantidad: Math.round((14 + peso * 8) / CUADRAS_POR_TRAMO),
+    cantidad: Math.round((7 + peso * 5) / CUADRAS_POR_TRAMO),
     nota: `Tramo ${tramo + 1} de ${TRAMOS}, cuadra ${i + 1}: ${hasta.calle ?? ''}`
   };
 });
@@ -423,9 +474,31 @@ const cortes = TRAZADO.flatMap((esquina, i) =>
  * **No orientan: dan lugar.** De orientar se encarga la brújula (D-38), que
  * es lo único que se mira de reojo mientras se corre.
  *
- * Lo que estos hacen es convertir una cuadra genérica en *Maza 379*. Son
- * trece en 1.600 metros —uno cada 120, y nunca dos seguidos— así que el que
- * aparece vale algo.
+ * Lo que estos hacen es convertir una cuadra genérica en *Maza 379*. Son ocho
+ * en 1.600 metros —uno cada 200, y **nunca dos en cuadras seguidas**— así que
+ * el que aparece vale algo.
+ *
+ * ---------------------------------------------------------------------------
+ * LA LISTA DEJO DE SER UN FILTRO Y PASO A SER UNA REGLA (19D.3, D-50)
+ * ---------------------------------------------------------------------------
+ * Era `p.real || p.puerta > 0 || i === 0`, y estaba bien mientras las puertas
+ * fueran siete: una cada doscientos metros, y "nunca dos seguidos" se cumplía
+ * solo. Con el tramo de una cuadra son **quince**, así que ese mismo filtro
+ * habría puesto **un cartel en cada esquina** y habría borrado en silencio lo
+ * único que los hace valer algo.
+ *
+ * Y la propiedad que se perdía no estaba escrita en ninguna prueba, porque
+ * nunca había hecho falta escribirla. Ahora sí lo está.
+ *
+ * La regla, por orden de prioridad:
+ *
+ *   1. **el arranque y los cuatro lugares que dio Gus** entran siempre: son
+ *      los que tienen un número de calle de verdad, y son irremplazables;
+ *   2. **las puertas** entran a llenar los huecos, y sólo si no quedan
+ *      pegadas a un cartel ya aceptado.
+ *
+ * Se recorre en orden y se va decidiendo, así que el reparto queda parejo sin
+ * que nadie elija cuáles: salen las cuadras 0, 2, 4, 7, 9, 11, 13 y 16.
  *
  * ---------------------------------------------------------------------------
  * CUÁLES, Y POR QUÉ ESOS
@@ -434,7 +507,7 @@ const cortes = TRAZADO.flatMap((esquina, i) =>
  * |---|---|---|
  * | El arranque | `Av. Independencia 3250` | De dónde sale Gus. Es la primera cosa que el jugador lee |
  * | Las cuatro de Gus | `Agrelo 3400`, `Maza 379`… | Las dio él, y caen en medio de un tramo: son carteles de paso |
- * | Las siete puertas | el nombre de la esquina | Ahí el jugador se para a pelear; es cuando tiene tiempo de leer |
+ * | Las puertas | el nombre de la esquina | Ahí el jugador se para a pelear; es cuando tiene tiempo de leer |
  * | El final | `Billinghurst 250` | La casa de Sergio (D-41) |
  *
  * ---------------------------------------------------------------------------
@@ -445,7 +518,19 @@ const cortes = TRAZADO.flatMap((esquina, i) =>
  * pantalla con la mirada, y lo que se busca es exactamente lo contrario —
  * que el ojo ya sepa dónde mirar.
  */
-const carteles = TRAZADO.filter((p, i) => p.real || p.puerta > 0 || i === 0).map((p, i) => {
+/** Las cuadras que llevan cartel, por la regla de arriba. */
+const CUADRAS_CON_CARTEL = (() => {
+  const elegidas = new Set(
+    TRAZADO.filter((p, i) => i === 0 || p.real).map((p) => p.cuadra)
+  );
+  const pegado = (c) => [...elegidas].some((e) => Math.abs(e - c) <= 1);
+  for (const p of TRAZADO) {
+    if (p.puerta > 0 && !pegado(p.cuadra)) elegidas.add(p.cuadra);
+  }
+  return elegidas;
+})();
+
+const carteles = TRAZADO.filter((p) => CUADRAS_CON_CARTEL.has(p.cuadra)).map((p, i) => {
   const idx = TRAZADO.indexOf(p);
   // El sentido de avance en ese punto: el tramo que sale de él, o el que
   // llega si es el final.
@@ -512,6 +597,13 @@ const carteles = TRAZADO.filter((p, i) => p.real || p.puerta > 0 || i === 0).map
 
   return {
     tipo: 'carteDireccion',
+    /*
+     * De qué cuadra es. No lo usa el constructor del mundo: lo usa la prueba
+     * que verifica que **no haya dos carteles en cuadras seguidas**, que es
+     * la propiedad que los hace valer algo (D-40) y la que el cambio de D-50
+     * estuvo a punto de borrar en silencio.
+     */
+    cuadra: p.cuadra,
     x: p.x + der.x * RETIRO_CARTEL - entrada.x * adelanto,
     z: p.z + der.z * RETIRO_CARTEL - entrada.z * adelanto,
     // La chapa mira a la calle: perpendicular a la vereda donde está.
@@ -593,15 +685,20 @@ const casa = (() => {
 
 /**
  * ===========================================================================
- * LAS SIETE PUERTAS DE LA ESCLUSA (19A.3, D-37 y D-46)
+ * LAS PUERTAS DE LA ESCLUSA (19A.3, D-37, D-46 y D-50)
  * ===========================================================================
- * Una por control, cada dos cuadras. **No abren hasta que no quede un zombi
- * vivo en el tramo**, y se cierran a tus espaldas.
+ * Una por control, **una por cuadra** desde D-50 —eran cada dos—, así que son
+ * quince. **No abren hasta que no quede un zombi vivo en el tramo**, y se
+ * cierran a tus espaldas.
+ *
+ * La cantidad no está escrita en ningún lado y eso es a propósito: sale de
+ * `CUADRAS_POR_TRAMO`. Cuando el 28/11 el tramo pasó de dos cuadras a una, se
+ * pasó de 7 puertas a 15 sin tocar este archivo.
  *
  * ---------------------------------------------------------------------------
  * NO VAN EN LA ESQUINA: VAN ANTES
  * ---------------------------------------------------------------------------
- * Dos de las siete caen en esquinas con giro, y una puerta atravesada en un
+ * Varias caen en esquinas con giro, y una puerta atravesada en un
  * cruce es un problema: cierra cuatro calles en vez de una, y el jugador no
  * entiende cuál de las cuatro es la que le importa.
  *
@@ -641,8 +738,8 @@ export const mission001 = {
   title: 'Ir a buscar a Sergio',
   summary:
     'Gus cruza dieciséis cuadras de Boedo hasta Billinghurst 250, la casa de ' +
-    'Sergio. Siete controles en el camino: ninguno abre hasta que el tramo ' +
-    'esté limpio.',
+    `Sergio. ${PUERTAS.length} controles en el camino, uno por cuadra: ` +
+    'ninguno abre hasta que el tramo esté limpio.',
 
   seed: 20261024,
 

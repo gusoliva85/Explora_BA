@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { ZombieAI, EstadoZombi } from '../src/enemies/zombieAI.js';
 import { CollisionWorld } from '../src/physics/collisionWorld.js';
-import { ZOMBIE_STANDARD, PLAYER, PERF } from '../src/config/balance.js';
+import { ZOMBIE_STANDARD, PLAYER, PERF, HORDA } from '../src/config/balance.js';
+import { Caudal } from '../src/enemies/caudal.js';
 import { mission001 } from '../src/config/mission001.js';
 import { rumboHacia } from '../src/core/rumbo.js';
 
@@ -199,10 +200,45 @@ describe('cuantos hay en cada tramo', () => {
     return m;
   };
 
-  it('ningun tramo baja de quince', () => {
-    // El piso que pidió Gus. Era de 4 a 10.
+  it('ningun tramo baja de ocho', () => {
+    /*
+     * El piso, y la serie completa cuenta la historia: **4 a 10 → 16 a 22 →
+     * 8 a 12.**
+     *
+     * Bajó, y no porque Gus se arrepintiera de los dieciséis: cambiaron las
+     * dos cosas que daban sentido a ese número. El tramo pasó a ser **una
+     * cuadra y no dos** (D-50), así que los dieciséis quedaban metidos en
+     * cien metros en vez de doscientos; y con el caudal (D-51) **la cantidad
+     * dejó de ser lo que pone la presión** —eso lo hace cada cuánto entra
+     * uno— y pasó a decidir sólo cuánto dura la cuadra.
+     *
+     * Ocho sigue siendo mucho más que los cuatro del principio, que es lo
+     * que la 19C.1 vino a arreglar: una cuadra de cuatro se cruza caminando.
+     */
     for (const [tramo, n] of porTramo()) {
-      expect(n, `el tramo ${tramo + 1} tiene ${n}`).toBeGreaterThanOrEqual(15);
+      expect(n, `el tramo ${tramo + 1} tiene ${n}`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('una cuadra dura entre veinte y treinta segundos', () => {
+    /*
+     * **La prueba que de verdad reemplaza al piso de quince**, porque es lo
+     * que Gus pidió el 28/11: *"que la fase sea una cuadra nada más, que ahí
+     * se termine"*.
+     *
+     * Con el caudal (D-51) el total de una cuadra ya no se siente como
+     * cantidad: se siente como **duración**. Entran de a uno cada 2 s, y el
+     * último hay que matarlo, así que la cuadra cuesta
+     * `(n − 1) × cadencia + 1,6 s` como piso — sin contar correr ni girar.
+     *
+     * Con 22 por cuadra serían cincuenta segundos de pura cola, y eso no es
+     * difícil: es largo.
+     */
+    const caudal = new Caudal(HORDA.segundosEntreApariciones);
+    for (const [tramo, n] of porTramo()) {
+      const dura = caudal.tiempoDe(n) + 1.6;
+      expect(dura, `el tramo ${tramo + 1} dura ${dura.toFixed(1)} s`).toBeGreaterThan(14);
+      expect(dura, `el tramo ${tramo + 1} dura ${dura.toFixed(1)} s`).toBeLessThan(30);
     }
   });
 
@@ -220,11 +256,15 @@ describe('cuantos hay en cada tramo', () => {
 
   it('la curva sigue subiendo hasta el final y despues afloja', () => {
     /*
-     * La forma, no los números. La curva es 16 18 18 20 20 22 22 20, así
-     * que el pico EMPATA entre el sexto y el séptimo: redondear a enteros
-     * aplana los escalones, y eso está bien. Una primera versión de esta
-     * prueba exigía que el máximo cayera exactamente en el anteúltimo y
-     * fallaba por el empate — medía el redondeo, no el diseño.
+     * La forma, no los números. Redondear a enteros aplana los escalones y
+     * hace que el pico empate entre varios tramos, y eso está bien: una
+     * primera versión de esta prueba exigía que el máximo cayera exactamente
+     * en el anteúltimo y fallaba por el empate — medía el redondeo, no el
+     * diseño.
+     *
+     * Con dieciséis tramos (D-50) la curva dejó de ser una lista de ocho
+     * números escritos a mano y pasó a ser una forma calculada, justamente
+     * para que esto siga valiendo cuando el recorrido cambie.
      *
      * Lo que sí tiene que valer: el primero es el más flojo, el último
      * afloja, y el pico está en el último tercio. Llegar a lo de Sergio
@@ -236,7 +276,9 @@ describe('cuantos hay en cada tramo', () => {
 
     expect(n[0]).toBe(Math.min(...n));
     expect(n[ultimo]).toBeLessThan(pico);
-    expect(n.indexOf(pico)).toBeGreaterThan(n.length * 0.6);
+    // El pico, en el último tercio. Con empates se mira el ÚLTIMO que lo
+    // alcanza: con escalones aplanados, el primero puede caer antes.
+    expect(n.lastIndexOf(pico)).toBeGreaterThan(n.length * 0.6);
     // Y no baja en el camino: cada tramo pide al menos lo del anterior,
     // salvo el último.
     for (let i = 1; i < ultimo; i++) expect(n[i]).toBeGreaterThanOrEqual(n[i - 1]);

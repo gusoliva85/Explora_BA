@@ -564,10 +564,24 @@ export const PERF = {
    * mapa. Con 16 a 22 por tramo pasa a ser lo que decide **cuantos se te
    * pueden juntar encima**, que es justo lo que tiene que decidir.
    *
-   * 22 es un tramo entero del peor momento, y la cuenta que lo sostiene es
+   * 22 era un tramo entero del peor momento, y la cuenta que lo sostiene es
    * la del corte: con 55 m de radio entran unos 110 m de calle, o sea poco
    * mas de una cuadra. Si el tope fuera menor, **los que sobran esperarian
    * apagados y la puerta tardaria en abrir sin que se vea por que**.
+   *
+   * -------------------------------------------------------------------------
+   * Y DESDE LA 19D.3 VOLVIO A SER UN TECHO Y NO UNA PERILLA
+   * -------------------------------------------------------------------------
+   * Con el tramo de una cuadra (D-50) un tramo pide 8 a 12, y con el caudal
+   * (D-51) entran de a uno cada 2 s: **llegar a veintidos vivos a la vez
+   * dejo de ser lo normal y volvio a ser el peor caso**, que es lo que un
+   * tope tiene que ser.
+   *
+   * Se deja en 22 igual, y vale decir por que no se baja a 12: el corte de
+   * 55 m alcanza para ver **dos cuadras**, asi que los de la cuadra
+   * siguiente entran en rango antes de que la actual este limpia. Bajarlo a
+   * la cantidad de un tramo haria que los de adelante esperaran apagados
+   * justo cuando el jugador los esta mirando.
    *
    * Lo que cuesta: la reserva son `tope + 6` entidades creadas una vez al
    * cargar, de 12+6=18 a 22+6=28. Diez entidades mas en un grupo de lote

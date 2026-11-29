@@ -136,7 +136,21 @@ test('se puede escapar de un zombi', async ({ page }) => {
    */
   const ventaja = info.jugador - info.perseguir;
   expect(ventaja).toBeGreaterThan(0.3);
-  expect(info.jugador / info.perseguir).toBeLessThan(1.5);
+  /*
+   * El techo era 1,5 veces y desde la 19D.2 es 1,8.
+   *
+   * Lo movio un pedido de Gus —*"corren muy rapido y se complica cuando se
+   * juntan todos"*— y 6,0 contra 3,6 da 1,67. **No se aflojo la prueba para
+   * que pase: se aflojo porque cambio lo que la sostenia.** Cuando este
+   * numero se escribio, la presion de una cuadra la ponia la velocidad;
+   * desde D-51 la pone el caudal —entra uno cada 2 s— y la velocidad quedo
+   * libre para decidir otra cosa, que es si se puede abrir el hueco donde
+   * uno frena y dispara.
+   *
+   * 1,8 sigue siendo un techo real: con 6,0 contra 3,0 el barrio se cruza
+   * caminando, que es el problema que tenia 2,9.
+   */
+  expect(info.jugador / info.perseguir).toBeLessThan(1.8);
 });
 
 /* =========================================================================

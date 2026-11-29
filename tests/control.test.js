@@ -36,8 +36,9 @@ const aMetros = (cp, d, costado = 0) => {
 };
 
 describe('donde esta el control', () => {
-  it('los siete tienen plano de puerta y punto de reaparicion', () => {
-    expect(controles).toHaveLength(7);
+  it('los quince tienen plano de puerta y punto de reaparicion', () => {
+    // Eran siete; desde D-50 el tramo es una cuadra y son quince.
+    expect(controles).toHaveLength(15);
     for (const cp of controles) {
       expect(cp.plano, cp.label).toBeTruthy();
       expect(cp.reaparecer, cp.label).toBeTruthy();
