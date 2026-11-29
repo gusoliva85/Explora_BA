@@ -75,7 +75,7 @@ Lo que se use se copia a `public/modelos/` y se anota en `visual/ASSET_AUDIT.md`
 - [ ] **22.4 Las animaciones de Gus:** quieto apuntando, correr, disparar, morir *(era 20.11)*
 - [ ] **22.5 El arma de Gus.** Te muestro los 11 modelos renderizados y elegís *(era 20.8)*. ✅ *El bloqueante se cayó: ver 22.1 ter*
 - [ ] **22.6 El zombi**, con sus 6 animaciones: caminar, correr, golpear, morder, trastabillar, morir *(era 20.4 y 12R.12)*
-- [ ] **22.7 Los autos**, con taxi. Son la cobertura del combate y lo que tapa las emboscadas *(era 20.9 y 12R.8)*
+- [x] **22.7 Los autos** ✅ *29/11 — siete modelos del Realistic Car Pack (CC0), 1,2 MB en total.* Vienen **en metros**, así que entran con escala 1 (D-39): el taxi mide 1,81 × 1,31 × 4,22 y el prop de cajas medía 1,82 × 4,3 — misma silueta, pero ahora es un auto. Y **bajaron las llamadas de dibujo de 231 a 202**, porque el prop escrito a mano tenía doce piezas sueltas y el modelo trae seis materiales que el agrupador junta mejor. El de geometría queda de respaldo, igual que el del árbol: si una descarga falla, el juego no se queda sin cobertura, y la cobertura no es decoración —es de lo que el jugador se esconde (19C.6)
 - [ ] **22.8 Las fachadas porteñas:** una cuadra tipo que se repita bien, no 16 a mano *(era 12R.10)*
 - [ ] **22.9 Las direcciones reales** en los portales, no sólo en los carteles de esquina
 - [ ] **22.10 El abandono:** vallas, escombros, bolsas, grafiti. Es además lo que cierra las bocacalles de la 21.5 *(era 12R.9)*

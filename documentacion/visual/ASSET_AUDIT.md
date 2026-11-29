@@ -17,10 +17,31 @@ sin haberlo cargado y visto en pantalla.
 | Tree | [poly.pizza/m/6Yjt8nIwLsD](https://poly.pizza/m/6Yjt8nIwLsD) | Marc Solà | **CC-BY 3.0** | `public/modelos/arbol-01.glb` (69 KB) | ✅ verificada en pantalla | Árbol de vereda |
 | Tree-2 | [poly.pizza/m/cRipmFHCEVU](https://poly.pizza/m/cRipmFHCEVU) | Marc Solà | **CC-BY 3.0** | `public/modelos/arbol-02.glb` (53 KB) | ✅ verificada en pantalla | Árbol de vereda |
 
+| Taxi | Realistic Car Pack (Nov 2018) | **Quaternius** | **CC0** | `public/modelos/auto-taxi.glb` (170 KB) | ✅ verificada en pantalla | El taxi de la calle |
+| NormalCar1 | ídem | Quaternius | **CC0** | `public/modelos/auto-01.glb` (154 KB) | ✅ | Auto abandonado |
+| NormalCar2 | ídem | Quaternius | **CC0** | `public/modelos/auto-02.glb` (163 KB) | ✅ | Auto abandonado |
+| SportsCar | ídem | Quaternius | **CC0** | `public/modelos/auto-03.glb` (161 KB) | ✅ | Auto abandonado |
+| SportsCar2 | ídem | Quaternius | **CC0** | `public/modelos/auto-04.glb` (165 KB) | ✅ | Auto abandonado |
+| SUV | ídem | Quaternius | **CC0** | `public/modelos/auto-suv.glb` (171 KB) | ✅ | Auto abandonado |
+| Cop | ídem | Quaternius | **CC0** | `public/modelos/auto-patrulla.glb` (169 KB) | ✅ | Patrullero, 12 % de los autos |
+
+**Los siete autos (22.7).** Convertidos del OBJ del pack con
+`tools/obj-a-glb.mjs`: el `.fbx` necesitaba Blender, pero el OBJ es texto y su
+MTL trae colores planos, que es lo que este juego usa. **Vienen en metros** —el
+taxi mide 1,81 × 1,31 × 4,22— así que entran con escala 1 (D-39).
+
+Medido en pantalla al meterlos: **202 llamadas de dibujo contra las 231 que
+había con los autos de cajas.** Bajaron, y no es casualidad: el prop escrito a
+mano tenía doce piezas sueltas y el modelo trae seis materiales que el
+agrupador junta mejor.
+
 **Atribución que hay que mostrar al publicar:**
 
 > Árboles: "Tree" y "Tree-2" de **Marc Solà**, vía Poly Pizza, bajo licencia
 > Creative Commons Attribution (CC-BY).
+>
+> Vehículos: "Realistic Car Pack" de **Quaternius**, bajo CC0 (dominio
+> público). La atribución no es obligatoria; se da igual.
 
 ### Lo que se midió antes de elegirlos
 

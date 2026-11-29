@@ -38,8 +38,36 @@ import { VERDE } from './paleta.js';
 /** Lo que hay que tener cargado antes de empezar. */
 export const CATALOGO = [
   { nombre: 'arbol-01', url: '/modelos/arbol-01.glb' },
-  { nombre: 'arbol-02', url: '/modelos/arbol-02.glb' }
+  { nombre: 'arbol-02', url: '/modelos/arbol-02.glb' },
+
+  /*
+   * -------------------------------------------------------------------------
+   * LOS AUTOS (22.7). Siete, y vienen EN METROS
+   * -------------------------------------------------------------------------
+   * Convertidos del OBJ del Realistic Car Pack con `tools/obj-a-glb.mjs`, que
+   * los midió al pasarlos: el taxi sale 1,81 × 1,31 × 4,22 m. O sea que este
+   * pack **ya está a escala**, al revés del de armas, que viene ocho veces más
+   * grande.
+   *
+   * Eso importa para D-39: un auto es la referencia de escala más usada de la
+   * calle —hay uno cada pocos metros— así que estirarlo para que midiera "lo
+   * que parece bien" habría movido la escala de todo lo demás.
+   *
+   * Y las alturas distintas son correctas y se conservan: el SUV mide 1,53 y
+   * el deportivo 1,16. Por eso se instancian con `escala: 1` y no con un alto
+   * fijo.
+   */
+  { nombre: 'auto-taxi', url: '/modelos/auto-taxi.glb' },
+  { nombre: 'auto-01', url: '/modelos/auto-01.glb' },
+  { nombre: 'auto-02', url: '/modelos/auto-02.glb' },
+  { nombre: 'auto-03', url: '/modelos/auto-03.glb' },
+  { nombre: 'auto-04', url: '/modelos/auto-04.glb' },
+  { nombre: 'auto-suv', url: '/modelos/auto-suv.glb' },
+  { nombre: 'auto-patrulla', url: '/modelos/auto-patrulla.glb' }
 ];
+
+/** Los autos que puede elegir el generador, sin el taxi ni el patrullero. */
+export const AUTOS_COMUNES = ['auto-01', 'auto-02', 'auto-03', 'auto-04', 'auto-suv'];
 
 /** @type {Map<string, {asset: pc.Asset, alto: number, baseY: number}>} */
 const cargados = new Map();
@@ -154,12 +182,22 @@ export const hay = (nombre) => cargados.has(nombre);
  * @param {{alto: number}} opt alto final en metros
  * @returns {pc.Entity|null}
  */
-export function instanciar(nombre, { alto }) {
+export function instanciar(nombre, { alto, escala: escalaFija } = {}) {
   const m = cargados.get(nombre);
   if (!m) return null;
 
   const e = m.asset.resource.instantiateRenderEntity();
-  const escala = alto / m.alto;
+  /*
+   * O se pide un alto —y el modelo se estira hasta ahí— o se pide una escala.
+   *
+   * Las dos formas hacen falta y no son lo mismo. Un árbol se pide por alto,
+   * porque un árbol mide lo que uno quiera y el modelo viene en cualquier
+   * tamaño. Un **auto se pide con escala 1**, porque el pack ya viene en
+   * metros y porque sus alturas distintas son parte del modelo: el SUV mide
+   * 1,53 y el deportivo 1,16, y forzarlos al mismo alto los convertiría en el
+   * mismo auto de distinto color.
+   */
+  const escala = escalaFija ?? alto / m.alto;
   e.setLocalScale(escala, escala, escala);
   // El origen del modelo no esta en el pie: se compensa para poder colocarlo
   // con la coordenada del suelo, igual que cualquier prop escrito a mano.

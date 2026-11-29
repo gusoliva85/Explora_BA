@@ -321,3 +321,72 @@ test('los zombis entran de a uno y no diez juntos', async ({ page }) => {
    */
   expect(medicion.entraron).toBeGreaterThan(0);
 });
+
+/**
+ * ===========================================================================
+ * EL PRESUPUESTO DE PANTALLA, MEDIDO (22.7, regla 7 del proyecto)
+ * ===========================================================================
+ * *"Llamadas de dibujo con F1, antes y despues."* Era una regla que se
+ * cumplia a mano mirando el diagnostico, y los autos de verdad son el primer
+ * cambio que puede romperla sin que se vea: un modelo con seis materiales son
+ * seis llamadas, y hay un auto cada pocos metros.
+ *
+ * Asi que el numero queda escrito como prueba. No es un tope final —ese lo
+ * fija la fase 26 midiendo el peor caso— es un **testigo**: si alguien mete
+ * arte que duplica las llamadas, se entera acá y no en el telefono de Gus.
+ */
+test('el presupuesto de pantalla no se dispara', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#btn-start').click();
+  await expect(page.locator('#screen-hud')).toBeVisible();
+
+  // Unos segundos para que el mundo quede armado y los lotes generados.
+  const medida = await page.evaluate(
+    () =>
+      new Promise((listo) => {
+        const g = globalThis.game;
+        let t = 0;
+        const paso = (dt) => {
+          t += dt;
+          if (t > 3) {
+            g.app.off('update', paso);
+            const s = g.app.stats;
+            /*
+             * Los nombres salen del diagnostico (F1), que es la fuente que el
+             * proyecto ya usa para esto: `drawCalls.total` y
+             * `frame.primitives`. La primera version leia `frame.drawCalls` y
+             * `frame.triangles`, que en PlayCanvas no existen: devolvia
+             * `undefined` y la comparacion pasaba sin medir nada.
+             */
+            listo({
+              dibujo: s.drawCalls?.total ?? 0,
+              sombra: s.drawCalls?.shadow ?? 0,
+              primitivas: s.frame?.primitives ?? 0,
+              materiales: s.frame?.materials ?? 0,
+              props: g.builder.stats.props
+            });
+          }
+        };
+        g.app.on('update', paso);
+      })
+  );
+
+  console.log(
+    `[pantalla] ${medida.dibujo} llamadas de dibujo (${medida.sombra} de sombra) · ` +
+    `${medida.primitivas} primitivas · ${medida.materiales} materiales · ` +
+    `${medida.props} props`
+  );
+
+  /*
+   * El techo. Era 231 al aparecer con los autos de cajas; los modelos agregan
+   * materiales propios, que el agrupador no puede juntar con los del kit.
+   *
+   * 520 es holgado a proposito: lo que esta prueba cuida es que no se vaya a
+   * mil sin que nadie lo note, no el ajuste fino. Ese es de la fase 26.
+   */
+  // Y que de verdad midio algo: un `undefined` leido de la estructura
+  // equivocada pasaba la comparacion sin medir nada. Paso.
+  expect(medida.dibujo, 'no se midieron las llamadas de dibujo').toBeGreaterThan(0);
+  expect(medida.dibujo, 'las llamadas de dibujo se dispararon').toBeLessThan(520);
+  expect(medida.primitivas, 'las primitivas se dispararon').toBeLessThan(400000);
+});

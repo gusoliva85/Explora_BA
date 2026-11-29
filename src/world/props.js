@@ -441,6 +441,36 @@ export function valla(mats, largo = 4) {
  */
 export function auto(mats, rng, { esTaxi = false, color } = {}) {
   const a = new Armador(esTaxi ? 'Taxi' : 'Auto', mats);
+
+  /*
+   * ===========================================================================
+   * EL AUTO DE VERDAD (22.7)
+   * ===========================================================================
+   * Siete modelos del Realistic Car Pack (CC0), convertidos del OBJ con
+   * `tools/obj-a-glb.mjs`. Vienen **en metros**, así que entran con escala 1:
+   * el taxi mide 1,81 × 1,31 × 4,22 y el prop de cajas que había acá medía
+   * 1,82 × 4,3. La silueta es la misma; lo que cambia es que ahora es un auto.
+   *
+   * Y el taxi tiene su propio modelo, que importa más de lo que parece: es el
+   * único vehículo que el jugador **reconoce desde una cuadra** y lo que hace
+   * que la calle se lea como Buenos Aires y no como una calle cualquiera.
+   *
+   * El de geometría sigue abajo, y sigue por el mismo motivo que el del árbol:
+   * si una descarga falla, el juego no se queda sin cobertura — y la cobertura
+   * no es decoración, es de lo que el jugador se esconde (19C.6).
+   */
+  const cual = esTaxi
+    ? 'auto-taxi'
+    : rng.chance(0.12)
+      ? 'auto-patrulla'
+      : rng.pick(modelos.AUTOS_COMUNES);
+  const modelo = modelos.instanciar(cual, { escala: 1 });
+  if (modelo) {
+    const raiz = a.fin();
+    raiz.addChild(modelo);
+    return raiz;
+  }
+
   const cuerpo = esTaxi ? COLORS.taxi : color ?? rng.pick(COLORS.car);
   const largo = 4.3;
   const ancho = 1.82;
