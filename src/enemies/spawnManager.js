@@ -1,7 +1,8 @@
-import { PERF, ZOMBIE_STANDARD, NOISE } from '../config/balance.js';
+import { PERF, ZOMBIE_STANDARD, NOISE, HORDA } from '../config/balance.js';
 import { createRng } from '../core/rng.js';
 import { dirDeRumbo } from '../core/rumbo.js';
 import { Zombie } from './zombie.js';
+import { Caudal, lejosDeTodos, recordarLugar } from './caudal.js';
 import { EV } from '../core/events.js';
 
 /**
@@ -200,6 +201,20 @@ export class SpawnManager {
      * juntos: lotes grandes no aportarian y empeorarian el descarte.
      */
     this.grupoLote = this.app.batcher.addGroup('zombis', true, 24);
+
+    /**
+     * El caudal de entrada (19D.1, D-51): los zombis entran de a uno.
+     *
+     * Vive en el gestor y no por tramo, y es a propósito: lo que el jugador
+     * percibe es **cuántos se le juntan encima**, y eso no depende de en qué
+     * tramo nació cada uno. Un caudal por tramo haría que al cruzar una
+     * puerta entraran dos a la vez —el que faltaba del anterior y el primero
+     * del nuevo—, que es justo el momento en que el jugador viene de pelear.
+     */
+    this.caudal = new Caudal(HORDA.segundosEntreApariciones);
+
+    /** Dónde salieron las últimas emboscadas (19D.1, D-52). */
+    this.ultimosLugares = [];
 
     this.stats = { total: 0, vivos: 0, pensando: 0 };
   }
@@ -463,6 +478,16 @@ export class SpawnManager {
     // Ver la valvula, arriba.
     const exigirTapada = espera < AFLOJAR_TAPADA;
     const lejos = espera < AFLOJAR_DISTANCIA ? EMBOSCADA_MAX : PERF.zombieCullDistance;
+    /*
+     * NO DOS VECES POR EL MISMO AGUJERO (19D.1, D-52).
+     *
+     * Y entra en la misma valvula que las demas exigencias, por el mismo
+     * motivo: una cuadra donde el unico lugar tapado ya se uso dejaria al
+     * jugador esperando a un zombi que no puede entrar, y con la esclusa
+     * (D-37) eso no es una molestia sino una partida que no se termina.
+     * Pasados los siete segundos, se perdona.
+     */
+    const exigirSeparacion = espera < AFLOJAR_DISTANCIA;
 
     const largo = Math.hypot(zona.b.x - zona.a.x, zona.b.z - zona.a.z) || 1;
     const ux = (zona.b.x - zona.a.x) / largo;
@@ -499,6 +524,15 @@ export class SpawnManager {
       }
 
       if (!this.#libre(x, z)) continue;
+
+      // Lejos de donde salieron las ultimas (D-52).
+      if (
+        exigirSeparacion &&
+        !lejosDeTodos(x, z, this.ultimosLugares, HORDA.separacionEmboscadas)
+      ) {
+        continue;
+      }
+
       return { x, z };
     }
     return null;
@@ -542,6 +576,8 @@ export class SpawnManager {
     this.enJuego.length = 0;
     this.puestosUsados = new Set();
     this.esperandoLugar = 0;
+    this.caudal.reiniciar();
+    this.ultimosLugares = [];
     if (this.mission) {
       this.rng = createRng(this.mission.seed ^ 0x5a5a);
       /*
@@ -687,8 +723,31 @@ export class SpawnManager {
       for (const z of this.enJuego) if (z.vivo) n++;
       return n;
     };
+    /*
+     * EL CAUDAL (19D.1, D-51). Entra UNO cada `segundosEntreApariciones`.
+     *
+     * El reloj se adelanta ANTES de mirar el cupo, y el orden importa: si se
+     * detuviera con el cupo lleno, matar a cinco de golpe dejaría entrar a
+     * cinco de golpe y la cola no existiría. Lo que la cadencia regula es
+     * *cada cuánto entra uno*, pase lo que pase.
+     *
+     * Y se corta antes de recorrer los puestos, para no pagar los rayos de
+     * línea de vista de una búsqueda que no va a encender a nadie.
+     */
+    this.caudal.update(dt);
+    if (!this.caudal.abierto) return;
+
+    /*
+     * El tope del teléfono sigue mandando, y ahora es una sola pregunta.
+     *
+     * Antes esto llevaba la cuenta del cupo restante y encendía tantos como
+     * entraran en el mismo cuadro. Con el caudal entra **uno por vez**, así
+     * que lo único que hay que saber es si hay lugar para uno más. Lo que se
+     * fue no fue un adorno: era `cupo--` y un `break`, o sea una segunda
+     * forma de decidir cuántos entran, y dos formas de decidir lo mismo es
+     * de donde salen los errores que nadie encuentra.
+     */
     if (vivosAhora() >= PERF.maxActiveZombies) return;
-    let cupo = PERF.maxActiveZombies - vivosAhora();
 
     /*
      * -------------------------------------------------------------------------
@@ -740,7 +799,6 @@ export class SpawnManager {
 
     // Encender los puestos cercanos que todavia no estan ocupados.
     for (let i = 0; i < this.puestos.length; i++) {
-      if (cupo <= 0) break;
       if (this.puestosUsados.has(i)) continue;
 
       const puesto = this.puestos[i];
@@ -810,9 +868,29 @@ export class SpawnManager {
       libre.tramo = puesto.tramo;
       this.puestosUsados.add(i);
       this.enJuego.push(libre);
-      cupo--;
       // Entro uno: la espera vuelve a cero.
       this.esperandoLugar = 0;
+
+      /*
+       * Y SE CORTA ACA: uno por vez (19D.1, D-51).
+       *
+       * El tope del teléfono sigue haciendo falta, pero ya no es lo que
+       * decide cuántos entran: eso lo decide el reloj. El bucle encontraba
+       * hasta veintidós puestos válidos en el mismo cuadro y los encendía
+       * todos, que es exactamente lo que Gus vio: diez zombis apareciendo
+       * juntos.
+       *
+       * Se recuerda de dónde salió, para que el próximo no salga del mismo
+       * lado (D-52). Sólo las emboscadas: un puesto fijo está donde está
+       * desde que arrancó la misión y no lo eligió nadie.
+       */
+      this.caudal.consumir();
+      if (puesto.emboscada) {
+        this.ultimosLugares = recordarLugar(
+          this.ultimosLugares, lugar, HORDA.lugaresRecordados
+        );
+      }
+      return;
     }
   }
 

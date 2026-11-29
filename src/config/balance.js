@@ -454,6 +454,61 @@ export const WEAPONS = {
   }
 };
 
+/**
+ * ===========================================================================
+ * LA HORDA — el caudal de entrada de una cuadra (19D.1, D-51 y D-52)
+ * ===========================================================================
+ * Lo pidió Gus el 28/11: que los zombis **no aparezcan todos juntos** y que
+ * **no salgan todos del mismo lugar**. Los dos números de acá son las dos
+ * mitades de eso, y el primero es la perilla principal del juego nuevo.
+ */
+export const HORDA = {
+  /**
+   * Segundos entre dos entradas. **El número más sensible del juego.**
+   *
+   * -------------------------------------------------------------------------
+   * LA CUENTA QUE LO SOSTIENE
+   * -------------------------------------------------------------------------
+   * Matar un zombi cuesta 1,6 s: cuatro tiros a 0,4 s de cadencia (D-31).
+   * Así que el caudal de entrada contra el de salida decide todo:
+   *
+   *   | Cada | Qué pasa |
+   *   |---|---|
+   *   | 1,2 s | entran más rápido de lo que se los mata: **no se remonta** |
+   *   | 1,6 s | empate exacto. La cuadra no se despeja nunca sola |
+   *   | 2,0 s | el jugador gana 0,4 s por muerte. Una cuadra de diez dura unos 20 s |
+   *   | 3,0 s | se despeja caminando: deja de haber presión |
+   *
+   * **2,0 s deja margen pero no regala**, y es lo que Gus describió: *"si no
+   * los elimina rápido se van acumulando, y si los va eliminando se va
+   * poniendo al día"*. Con 1,6 s el empate es exacto y eso es peor de lo que
+   * suena: el resultado depende de un error de puntería, no de una decisión.
+   *
+   * Y es lo primero que hay que mirar en el teléfono, porque el caudal de
+   * salida real no es 1,6 s: hay que girar, correr y volver a frenar.
+   */
+  segundosEntreApariciones: 2.0,
+
+  /**
+   * A cuántos metros, como mínimo, de donde salió la emboscada anterior.
+   *
+   * Doce metros es **más que el ancho de la calle** (10 m entre cordones), y
+   * eso es a propósito: con menos, dos emboscadas podían salir una de cada
+   * vereda a la misma altura y seguían leyéndose como el mismo lugar.
+   */
+  separacionEmboscadas: 12,
+
+  /**
+   * Cuántos lugares recordar.
+   *
+   * Tres, y pocos a propósito. Cada lugar recordado es una zona prohibida de
+   * 12 m de radio: con ocho, una cuadra de 100 m se queda sin lugares
+   * válidos y el que paga es el jugador, esperando a un zombi que no puede
+   * entrar y a una puerta que no abre.
+   */
+  lugaresRecordados: 3
+};
+
 export const NOISE = {
   /** Segundos que un evento de ruido queda "vivo" atrayendo zombis. */
   lifetime: 1.5,

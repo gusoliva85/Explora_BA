@@ -237,3 +237,73 @@ test('cada tiro se resuelve una sola vez, y nada revienta', async ({ page }) => 
   ).toBe(info.disparos);
   expect(errores).toEqual([]);
 });
+
+/**
+ * ===========================================================================
+ * EL CAUDAL, EN EL JUEGO DE VERDAD (19D.1, D-51)
+ * ===========================================================================
+ * Lo pidió Gus el 28/11: *"que no aparezcan todos al mismo tiempo, sino que
+ * vayan apareciendo cada X cantidad de segundos"*.
+ *
+ * La prueba unitaria verifica la cola con números. Esta verifica lo otro, que
+ * es lo que Gus vio: que **el gestor no encienda diez en el mismo cuadro**.
+ */
+test('los zombis entran de a uno y no diez juntos', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#btn-start').click();
+  await expect(page.locator('#screen-hud')).toBeVisible();
+
+  /*
+   * Se mide contando ENTRADAS cuadro a cuadro, no mirando cuántos hay.
+   *
+   * Mirar el total no alcanza: diez que entran juntos y diez que entran de a
+   * uno dan el mismo número un rato después, y la diferencia —que es toda la
+   * mecánica— está en cómo llegaron ahí.
+   */
+  const medicion = await page.evaluate(async () => {
+    const g = globalThis.game;
+    const vistos = new Set();
+    let maximoEnUnCuadro = 0;
+    const muestras = [];
+
+    await new Promise((listo) => {
+      let transcurrido = 0;
+      const paso = (dt) => {
+        let nuevos = 0;
+        for (const z of g.zombis.enJuego) {
+          if (z.puestoId !== undefined && !vistos.has(z.puestoId)) {
+            vistos.add(z.puestoId);
+            nuevos++;
+          }
+        }
+        if (nuevos > maximoEnUnCuadro) maximoEnUnCuadro = nuevos;
+        transcurrido += dt;
+        muestras.push({ t: transcurrido, entraron: vistos.size });
+        if (transcurrido > 6) {
+          g.app.off('update', paso);
+          listo();
+        }
+      };
+      g.app.on('update', paso);
+    });
+
+    return { maximoEnUnCuadro, entraron: vistos.size, muestras };
+  });
+
+  // Uno por cuadro: es lo que la cadencia garantiza.
+  expect(medicion.maximoEnUnCuadro).toBeLessThanOrEqual(1);
+
+  /*
+   * Y en seis segundos no pueden haber entrado más de cuatro: la cadencia es
+   * de 2 s. El tope se deja flojo —cuatro y no tres— porque el primer cuadro
+   * de la partida entra en cero y el reloj arranca ahí.
+   */
+  expect(medicion.entraron).toBeLessThanOrEqual(4);
+
+  /*
+   * Pero ALGUNO tiene que haber entrado. Una cuadra que no se puebla es el
+   * error opuesto, y con la esclusa (D-37) traba la partida: la puerta espera
+   * a zombis que no van a aparecer nunca.
+   */
+  expect(medicion.entraron).toBeGreaterThan(0);
+});

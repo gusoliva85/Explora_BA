@@ -1507,6 +1507,139 @@ como máximo absoluto** (D-45). Ese número es el presupuesto de toda la fase.
 
 ---
 
+## ⬜ FASE 19D — Lo que pidió Gus el 28/11
+
+> 🗣️ **Cinco cosas, y tres de ellas cambian reglas cerradas.** Gus jugó la
+> versión del 22/11 y pidió: que los zombis no aparezcan todos del mismo
+> lugar, que corran más lento, que **haya alguno que arroje cosas**, que el
+> tramo sea de **una cuadra y no de dos**, y que **no aparezcan todos a la
+> vez sino de a poco**.
+>
+> Las dos últimas son la misma idea mirada desde dos lados, y es la idea
+> importante de toda la tanda: **la presión de una cuadra no es una cantidad,
+> es un caudal.**
+
+### 🔴 D-50 — El tramo es UNA cuadra: la esclusa cada 100 m
+
+**Qué dijo Gus:** *"quiero que la fase, en vez de durar 200 metros, que es
+más o menos dos cuadras, sea una cuadra nada más, 100 metros. Que ahí se
+termine."*
+
+**Qué cambia.** `CUADRAS_POR_TRAMO` pasa de 2 a 1, y con eso el recorrido
+pasa de **7 controles a 15**. Las dieciséis cuadras y los 1.600 m de D-46 no
+se tocan: lo que cambia es cada cuántos metros hay una puerta.
+
+**Por qué es mejor, y no es sólo más corto.** Un tramo de dos cuadras con
+giro obliga a limpiar una esquina que el jugador ya pasó: el contador dice
+«quedan 2» y los dos están a ciento cincuenta metros atrás, del otro lado de
+una esquina que no se ve. Con una cuadra, **todo lo que hay que matar está en
+la recta que el jugador está mirando.** La esclusa deja de necesitar que el
+jugador se acuerde de por dónde vino.
+
+**Lo que se cae solo.** Los textos de objetivo y las puertas se arman del
+trazado, así que se ajustan sin tocarlos (18.5). Lo que **no** se ajusta
+solo son dos cosas, y están abajo: la cantidad de zombis y el mazo.
+
+**La consecuencia que hay que atender, y es la que nadie habría buscado:**
+con 15 controles y **un mazo de 15 cartas**, la regla de no repetir se queda
+sin cartas en el control 13. Es exactamente el problema que la 19B.11 tenía
+previsto y que D-46 había cancelado *porque los controles eran siete*. Vuelve,
+y vuelve con el número justo. Se resuelve en la 19D.5.
+
+### 🔴 D-51 — Los zombis de una cuadra entran de a uno, con cadencia
+
+**Qué dijo Gus:** *"que no aparezcan todos al mismo tiempo, sino que vayan
+apareciendo cada X cantidad de segundos, así si uno no los elimina rápido se
+van acumulando, y si los va eliminando se va poniendo al día y tiene más
+chance de sobrevivir."*
+
+**Esto no es un ajuste de aparición: es una mecánica nueva, y es buena.** Lo
+que describe Gus es una **cola**: la cuadra tiene un caudal de entrada fijo y
+el jugador tiene un caudal de salida que depende de su puntería y de sus
+cartas. Si mata más rápido de lo que entran, la cuadra se despeja y la puerta
+abre; si mata más lento, se le juntan encima.
+
+Y tiene una propiedad que el sistema de hoy no tiene: **el jugador puede
+remontar.** Hoy los dieciséis están ahí desde el principio, así que una
+cuadra mal empezada se pelea mal hasta el final. Con cola, aflojar un segundo
+se paga y recuperarse es posible — que es la diferencia entre difícil y
+injusto.
+
+**Lo que decide todo es un número**, y hay que mirarlo en el teléfono: los
+segundos entre entradas. Con 1,6 s por muerte (D-31) y una cuadra de diez,
+un zombi cada 2 s significa que el jugador va ganando de a 0,4 s por muerte
+y la cuadra dura unos veinte segundos. Un zombi cada 1,2 s significa que
+nunca se pone al día.
+
+### 🟡 D-52 — No todos aparecen por el mismo agujero
+
+**Qué dijo Gus:** *"en la fase 1 salen como 10 zombis del mismo lugar, y la
+gracia es que salgan de forma aleatoria."*
+
+**Y tiene razón, y sé por qué pasa.** Desde la 19C.6 dos tercios de los
+zombis son emboscadas: no tienen lugar hasta que el jugador llega, y entonces
+se lo buscan **cerca, adelante y tapado**. Las tres condiciones a la vez son
+muy exigentes, así que en una cuadra concreta suele haber **un solo lugar que
+las cumpla** —el mismo auto, el mismo zaguán— y los once salen de ahí, uno
+por cuadro.
+
+Lo que falta es una regla que ya debería haber estado: **dos emboscadas
+seguidas no pueden salir del mismo lugar.** Se guarda dónde salieron las
+últimas y se pide separación.
+
+### 🟡 D-53 — Los zombis corren más lento
+
+**Qué dijo Gus:** *"que caminen un poquito más lento, porque corren muy
+rápido y se complica cuando se juntan todos."*
+
+Es la tercera vez que este número se mueve, y conviene ver la serie completa
+porque cuenta algo: **2,9 → 5,2 → 4,4 → ahora.** No es que no se sepa
+elegirlo: es que depende de **cuántos hay**, y la cantidad cambió dos veces
+en el medio. Con cinco zombis lentos, 5,2 era necesario; con dieciséis que se
+juntan, 4,4 sigue siendo mucho.
+
+Y con D-51 la velocidad importa menos, que es lo interesante: si los zombis
+entran de a uno, la presión la pone el caudal y no la velocidad. La velocidad
+pasa a decidir otra cosa —si se puede abrir hueco para frenar y disparar
+(D-30)— que es lo que Gus pidió en la 19C.2 y hay que conservar.
+
+### 🟡 D-54 — Hay un zombi que arroja cosas
+
+**Qué dijo Gus:** *"me gustaría que haya algún zombi que arroje cosas, que
+arroje botellas o algo. No que sean muchos: en la primera etapa, dos o tres
+nada más. Que esos vayan más lento y puedan arrojar cosas, así no sólo te
+tenés que cuidar de los que vienen."*
+
+**Es el primer enemigo con una decisión distinta, y eso es lo que aporta.**
+Hoy todos los zombis hacen lo mismo: te buscan y te muerden, así que la única
+pregunta es *dónde me paro*. Uno que tira botellas desde lejos cambia la
+pregunta: **quedarse quieto para disparar al que viene te deja quieto para el
+que tira.** Es presión sobre el único momento en que el juego te pide estar
+inmóvil (D-28), y por eso vale más que un zombi más fuerte.
+
+Las reglas, de lo que dijo Gus:
+
+| | |
+|---|---|
+| Cuántos | 2 o 3 por cuadra, no más. Es una amenaza de fondo, no la cuadra |
+| Velocidad | Más lento que el normal: el costo de tirar de lejos |
+| Alcance | Tira desde más lejos de lo que ve un zombi normal |
+| Lo que tira | Una botella: vuela, tarda, **y se puede esquivar** |
+
+**Y una cosa que hay que decidir ahí:** la botella tiene que poder esquivarse,
+o es daño que llega sin que el jugador pueda hacer nada. Que vuele despacio y
+se vea salir es lo que la convierte en información en vez de en impuesto.
+
+### Las tareas
+
+- [x] **19D.1 Repartidos, y de a poco.** ✅ *28/11/2026 — `src/enemies/caudal.js` y `HORDA` en el balance. 14 pruebas nuevas y una en navegador que cuenta entradas cuadro a cuadro.* La cadencia es de **2,0 s**, y el número no se eligió a ojo: matar un zombi cuesta 1,6 s (cuatro tiros a 0,4 s, D-31), así que 2,0 le deja al jugador 0,4 s de ganancia por muerte. **Hay una prueba de que el caudal de entrada es menor que el de salida**, porque si se invirtiera la cuadra no se podría despejar y con la esclusa eso es una partida que no termina. Y lo que apareció haciéndolo: los diez del mismo lugar **no eran azar**, eran las tres condiciones de la emboscada (cerca, adelante y tapada) dejando un solo punto válido por cuadra; ahora se recuerdan los tres últimos y se piden 12 m de separación, con la misma válvula de tiempo que el resto. ⏳ *Lo que falta es el teléfono: si la calle se siente vacía al arrancar, la perilla es la cadencia*
+- [ ] **19D.2 Más lentos** (D-53). Un número y una prueba de que la ventaja del jugador alcanza para abrir hueco
+- [ ] **19D.3 El tramo de una cuadra** (D-50). `CUADRAS_POR_TRAMO = 1`, la curva de dificultad recalculada para 15 tramos y menos zombis por tramo
+- [ ] **19D.4 El zombi que arroja** (D-54). La variante, su proyectil y el daño
+- [ ] **19D.5 El mazo con 15 controles.** Lo que D-50 reabre: hay 15 cartas y 15 controles. Mi propuesta, para discutir: **las cartas de número se pueden repetir una vez agotado el mazo; las de conteo, nunca.** Así el techo de 8 proyectiles de D-45 queda intacto —que es lo que sostiene el presupuesto de memoria de toda la fase— y las últimas manos siguen siendo tres cartas y no una
+
+---
+
 ## ⬜ FASE 20 — Los assets del banco
 
 **Objetivo:** meter en el juego lo que sirve de los 461 MB de `_assets/`, con
