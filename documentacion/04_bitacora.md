@@ -7721,6 +7721,109 @@ regla de ejes; sí se da cuenta de que la tercera carta falta.
 
 ---
 
+## 19B.2 a 19B.8 — Las cartas entran al juego, y el techo de vida dejó de ser una constante
+
+**28/11/2026.** Seis tareas en una tanda, porque son una sola cosa: *que al
+abrirse una esclusa aparezcan tres cartas, se pueda elegir una con el pulgar,
+y que lo que se eligió cambie el juego en el tiro siguiente*. Partirlas habría
+dejado commits que no se pueden probar jugando —una pantalla sin cartas, o
+cartas sin pantalla—.
+
+### Lo que salió como estaba previsto, y vale decir por qué
+
+**La esclusa no se tocó.** Ni una línea. El evento `CONTROL_ABIERTO` estaba
+puesto desde la 19A.10 con esa intención escrita, y funcionó exactamente
+así: las cartas se enchufaron escuchándolo. Si mañana hay que sacarlas, se
+borra una función de `main.js` y no queda un resto en la puerta.
+
+**La ráfaga tampoco.** `combat/rafaga.js` se escribió en la Fase 17 con los
+multiplicadores en 1 y un comentario que decía que la 19B iba a enchufar las
+cartas sin rehacer el disparo. Se cumplió: `tiro doble` suma un carril y el
+abanico ya existía. Las dos apuestas de escribir una fórmula antes de que
+tuviera para qué, pagaron.
+
+### Lo que NO estaba previsto: `PLAYER.maxHealth`
+
+La carta *Aumentar HP* sube el techo un 20 %. Yo lo tenía anotado como la
+tarea 19B.12, "conectar la curación", y pensaba que era una línea.
+
+`PLAYER.maxHealth` estaba leído **directo de la tabla de balance en tres
+lugares distintos**: el jugador, su `reset()`, y —el que importa— la barra de
+vida del HUD. Con el techo en 144 y la vida llena, la barra habría calculado
+`144 / 120 = 120 %`: desbordada y clavada al tope, en la pantalla, durante
+toda la partida.
+
+Y el HUD no puede preguntarle al jugador cuánto es su máximo, porque no lo
+conoce: escucha eventos y nada más (D-13). Así que **el techo viaja en el
+evento de daño**. Es el mismo patrón que la calle en la brújula, y es la
+consecuencia de una decisión vieja y buena: un HUD que no conoce al juego no
+se puede enterar solo de que algo cambió, hay que contárselo.
+
+**La lección, que es la de D-44 otra vez en otro terreno:** un número que
+estaba escrito como constante y ahora es variable no es "una línea". Es tantas
+líneas como lugares lo leían, y esos lugares no están donde uno los busca.
+`grep` fue más rápido que acordarse.
+
+### Dos cosas de la pantalla que se decidieron mirando el teléfono
+
+**Apiladas, no en tres columnas.** Tres columnas es lo que hace todo juego de
+cartas, y en vertical deja cada carta en unos 110 px de ancho: el texto que
+explica qué hace la carta entra en cinco renglones de cuatro palabras, o no
+entra. Apiladas, cada una cruza la pantalla y el texto va en dos renglones.
+
+**No hay botón de confirmar, pero sí confirmación.** Elegir y después
+confirmar es un toque más en el único momento de la partida en que el juego
+está detenido con zombis del otro lado de la puerta, y no protege de nada:
+lo elegido no se deshace igual. Lo que sí hacía falta era que la carta
+elegida **se marque y recién después la pantalla se vaya**: sin eso el juego
+se reanuda tan rápido que el jugador no alcanza a ver qué tomó.
+
+Y hay una tercera, que salió de imaginar el momento real: **dos toques
+apurados sobre dos cartas distintas tomaban las dos.** Probando a mano no
+aparece nunca. Hay una prueba que lo hace.
+
+### Los iconos son SVG en código, y el motivo que decide es el tercero
+
+1. Veintitrés archivos chicos son veintitrés pedidos al servidor **justo
+   cuando el jugador terminó de pelear**, y un icono que llega tarde es una
+   carta que aparece vacía.
+2. Un SVG en línea hereda el color del CSS.
+3. **Y se pueden probar.** Hay una prueba de que ningún icono es igual a
+   otro, y ése es el error natural acá: varios son variaciones del mismo —los
+   cuatro orbes, las dos de ataque, las dos de velocidad— y copiar, pegar y
+   olvidarse de cambiar el color produce dos cartas distintas que se ven
+   iguales. El jugador elige mal y no es su culpa.
+
+Las 23 imágenes de `documentacion/habilidades/` siguen siendo referencia:
+salieron de otro juego, y **modificarlas no las vuelve usables.** Una versión
+alterada de una imagen ajena sigue siendo obra derivada. Lo que se tomó de
+ellas es el lenguaje —cuadrado, marco verde, fondo claro, una o dos formas
+planas—, que es lo único que hace falta para que 23 dibujos se lean como una
+familia.
+
+### Y una mentira de tres meses en la primera pantalla del juego
+
+Mirando `index.html` para agregar la sección de las cartas: la ayuda del
+arranque decía **Shift para correr**, **R para curarse** y **Botón para
+disparar**. Las tres cosas se borraron entre la 16.1 y la 16.8.
+
+Tres meses diciéndole al jugador que apriete teclas que no hacen nada, en la
+primera pantalla que ve, y ninguna prueba lo vio porque ninguna prueba lee
+los carteles. Ahora dice lo contrario, que es lo que el juego es: **frenar
+dispara solo.**
+
+### Lo que falta de la 19B, y por qué queda afuera
+
+Los carriles extra **se resuelven como rayo instantáneo**, no como
+proyectiles que viajan. La parte de D-36 que importa se cumple igual —el tiro
+apuntado no falla, los extra salen en una dirección y pueden errar porque a
+doce grados puede no haber nadie—, pero sin objetos en el aire no hay
+**rebote, rebote de pared ni Muerte Nova**: las tres cartas que necesitan que
+la bala sea una cosa. Eso es la 19B.10, y se hace con la reserva de objetos
+medida, no antes.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |

@@ -14,6 +14,11 @@ import { VentanaDeMundo } from './world/ventana.js';
 import { Esclusa, EstadoPuerta } from './missions/esclusa.js';
 import { MissionManager } from './missions/missionManager.js';
 import { Hud } from './ui/hud.js';
+import { PantallaDeCartas } from './ui/cartas.js';
+import { Modificadores } from './cartas/modificadores.js';
+import { sortearMano } from './cartas/mano.js';
+import { carta as cartaPorId } from './cartas/catalogo.js';
+import { createRng } from './core/rng.js';
 import { mission001 } from './config/mission001.js';
 import { montarPostProceso } from './render/postProcess.js';
 import { SpawnManager } from './enemies/spawnManager.js';
@@ -308,6 +313,32 @@ new ArmasEnMano(gus.anclaArma, builder.mats);
 const stats = new Estadisticas();
 const progreso = new Progreso();
 
+/*
+ * ---------------------------------------------------------------------------
+ * LAS CARTAS (19B.2)
+ * ---------------------------------------------------------------------------
+ * Tres cosas y cada una sabe una sola: `mods` lleva lo que se tomó y hace la
+ * cuenta, `sortearMano` decide qué tres salen, y `pantallaCartas` las
+ * muestra. Ninguna conoce a la esclusa: lo único que las conecta con el
+ * mundo es el evento `CONTROL_ABIERTO`, que ya existía desde la 19A.10.
+ *
+ * Gus es Guerrero, así que el mazo es de quince y las ocho de Mago no
+ * aparecen.
+ */
+const mods = new Modificadores();
+const pantallaCartas = new PantallaDeCartas();
+
+/**
+ * El azar de las cartas, con su propia semilla.
+ *
+ * Separado del mundo y del gestor de zombis a propósito, y el motivo está
+ * escrito más arriba con todas las letras: cuando la 17.3 bis borró la
+ * dispersión del tiro, lo que permitió borrarla sin cambiar el mapa fue que
+ * el combate tuviera su propio generador. **Dos generadores separados se
+ * pueden razonar por separado, y también borrar por separado.**
+ */
+let rngCartas = createRng(mission001.seed ^ 0xca27a5);
+
 /** Color del anillo de ruido en el diagnostico: el mismo ambar del HUD. */
 const COLOR_RUIDO = new pc.Color(1, 0.72, 0.15);
 
@@ -326,6 +357,15 @@ const arma = new WeaponController({
    * azar atado a la semilla de la partida (D-12).
    */
   rayo: (ax, az, bx, bz, altura) => collision.raycast(ax, az, bx, bz, altura),
+
+  /*
+   * Las cartas entran acá, y entran como función (19B.2).
+   *
+   * El arma le pregunta los números en cada disparo, así que una carta
+   * tomada en el control 3 vale desde el tiro siguiente y no desde la
+   * partida siguiente.
+   */
+  valores: () => mods.valores(),
 
   alGolpear: ({ objetivo, daño, dirX, dirZ }) => {
     const vivoAntes = objetivo.vivo;
@@ -503,6 +543,97 @@ function abrirPuerta(tramo) {
   }
 }
 
+/**
+ * ===========================================================================
+ * LAS TRES CARTAS DE UN CONTROL (19B.2, D-32, D-48)
+ * ===========================================================================
+ * La puerta abrió: el juego se detiene y salen tres cartas. Se elige una, se
+ * aplica, y sigue.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE ACA Y NO EN LA ESCLUSA
+ * ---------------------------------------------------------------------------
+ * La esclusa **no sabe que existen las cartas**, y eso estaba preparado desde
+ * la 19A.10: emite `CONTROL_ABIERTO` y se desentiende. Las cartas se
+ * enchufan escuchando ese evento, así que se pueden sacar enteras del juego
+ * borrando esta función y no queda un solo resto en la puerta.
+ *
+ * ---------------------------------------------------------------------------
+ * EL JUEGO SE DETIENE, Y NO ES UNA PAUSA
+ * ---------------------------------------------------------------------------
+ * `State.CARTAS` es un estado propio. La diferencia con la pausa no es
+ * cosmética: en pausa se puede reiniciar la misión o irse al menú, y con una
+ * decisión a medio tomar eso deja al juego corriendo con tres botones
+ * encima. Lo único que comparten es que la simulación no corre.
+ *
+ * Y el momento es el correcto: la puerta abre cuando **no queda un zombi
+ * vivo en el tramo** (D-37), así que detener el juego acá no congela ninguna
+ * pelea. Es el único instante de la partida en que el jugador puede leer.
+ */
+function ofrecerCartas(control) {
+  const mano = sortearMano(mods.disponibles, rngCartas, {
+    // El primer control es el 1: la regla (b) de la 19B.9 mira ESTE número y
+    // no "si todavía no tomé nada", que sería falso al volver de una muerte.
+    primera: control === 1,
+    vidaFraccion: player.health / player.maxHealth
+  });
+
+  /*
+   * Sin cartas no hay pantalla.
+   *
+   * Pasa si el mazo se agotó —no con siete controles y quince cartas, pero
+   * pasaría con un recorrido más largo— y lo que NO se puede hacer es
+   * mostrar un panel vacío y esperar un toque: eso traba la partida, que es
+   * la peor forma de fallar que tiene este juego.
+   */
+  if (mano.length === 0) return;
+
+  state.set(State.CARTAS);
+  input.setEnabled(false);
+
+  pantallaCartas.mostrar(mano, {
+    control,
+    alElegir: (id) => tomarCarta(id)
+  });
+}
+
+/** Aplica la carta elegida y devuelve el control al jugador. */
+function tomarCarta(id) {
+  const resultado = mods.tomar(id);
+
+  if (resultado.ok) {
+    /*
+     * EL TECHO DE VIDA, QUE NO ES LO MISMO QUE CURAR (D-44)
+     * -----------------------------------------------------------------------
+     * `Aumentar HP` sube el máximo un 20 % y **no cura nada**: con 30 de
+     * vida, el jugador queda en 30 de 144. Se aplica siempre y no sólo al
+     * tomar esa carta, porque es el único lugar donde el número puede
+     * cambiar y escribirlo una vez cuesta menos que acordarse de cuándo.
+     */
+    player.setMaxHealth(mods.valores().vidaMaxima);
+
+    /*
+     * Y lo INSTANTANEO, que hoy es una sola carta: `Sanar`, el 40 %.
+     *
+     * Es un premio de una sola vez y no un recurso que se administra —eso
+     * era el botón de curarse y se fue en la 16.1—, así que no contradice
+     * D-31: el daño sigue sin regenerarse solo.
+     */
+    const curar = resultado.instantaneo?.curar;
+    if (curar) player.heal(player.maxHealth * curar);
+
+    hud.setLlevadas(mods.tomadas.map((t) => cartaPorId(t)));
+    // Y la barra se redibuja con el techo nuevo, aunque la vida no se haya
+    // movido: con el máximo en 144 y 120 de vida, la barra ya no está llena.
+    hud.setHealth(player.health, player.maxHealth);
+  }
+
+  state.set(State.PLAYING);
+  input.setEnabled(true);
+}
+
+bus.on(EV.CONTROL_ABIERTO, ({ control }) => ofrecerCartas(control));
+
 function startMission({ fromCheckpoint = false } = {}) {
   if (!fromCheckpoint) mission.reset();
 
@@ -527,6 +658,25 @@ function startMission({ fromCheckpoint = false } = {}) {
   const sp = fromCheckpoint ? mission.respawn : mission001.spawn;
 
   player.reset(sp.x, sp.z, sp.yaw ?? 0);
+
+  /*
+   * AL MORIR SE PIERDE TODO (19B.8)
+   * ---------------------------------------------------------------------------
+   * Las cartas se vacían también al volver desde un control, y no sólo al
+   * arrancar de cero. Es deliberado y es lo que le da peso a morir: el reloj
+   * sigue corriendo (eso ya estaba) y además se van las mejoras, así que
+   * volver al control 4 con el mazo en cero es una partida distinta y no un
+   * reintento gratis.
+   *
+   * El techo de vida vuelve solo, dentro de `player.reset()`.
+   */
+  mods.reiniciar();
+  // La semilla vuelve a su valor: si no, dos intentos del mismo control
+  // repartirían cartas distintas y no se podría comparar nada.
+  rngCartas = createRng(mission001.seed ^ 0xca27a5);
+  pantallaCartas.ocultar();
+  hud.setLlevadas([]);
+
   zombis.reiniciar();
   arma.reiniciar();
   blanco.reiniciar();
@@ -559,7 +709,7 @@ function startMission({ fromCheckpoint = false } = {}) {
     else builder.construirCuadra(mission001, tarea.indice);
   }
 
-  hud.setHealth(player.health);
+  hud.setHealth(player.health, player.maxHealth);
   hud.setObjective(mission.objectiveText);
 
   state.set(State.LOADING);
@@ -1133,6 +1283,12 @@ globalThis.game = {
   app, bus, state, player, camera, mission, collision, builder, input, debug, device,
   postProceso, calidad, zombis, arma, blanco, efectos, gus, ventana, esclusa,
   stats, progreso,
+  /*
+   * Las cartas, para poder probarlas desde la consola y desde una prueba de
+   * navegador sin tener que limpiar un tramo entero a mano:
+   * `game.cartas.ofrecer(1)`.
+   */
+  cartas: { mods, pantalla: pantallaCartas, ofrecer: ofrecerCartas, tomar: tomarCarta },
   // El motor, para que una prueba pueda hacer cuentas con Vec3 y Mat4 sin
   // tener que importar playcanvas por su cuenta dentro del navegador.
   pc,

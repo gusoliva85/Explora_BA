@@ -33,15 +33,20 @@
           <button id="btn-start" class="btn btn-primary">TOCAR PARA EMPEZAR</button>
 
           <!-- Cada esquema de ayuda se muestra segun el modo detectado. -->
+          <!-- La ayuda decia tres cosas que ya no existen: Shift para correr
+               (se fue en la 16.5 con D-30), R para curarse (16.1) y un boton
+               para disparar (16.8). Tres meses diciendole al jugador que
+               apriete teclas que no hacen nada, en la PRIMERA pantalla que
+               ve. Lo que hay que decir ahora es lo contrario: que no se
+               dispara, que se frena. -->
           <p class="hint desktop-only">
-            <b>WASD</b> mover &middot; <b>Mouse</b> camara &middot; <b>Shift</b> correr &middot;
-            <b>Click</b> disparar &middot;
-            <b>R</b> curarse &middot; <b>Esc</b> pausa &middot; <b>F1</b> diagnostico
+            <b>WASD</b> mover &middot; <b>Mouse</b> camara &middot;
+            <b>Frenar</b> dispara solo &middot;
+            <b>Esc</b> pausa &middot; <b>F1</b> diagnostico
           </p>
           <p class="hint touch-only">
-            <b>Dedo izquierdo</b> mover &middot; <b>Dedo derecho</b> mirar &middot;
-            <b>Boton</b> disparar &middot; <b>Tres dedos</b> diagnostico
-            <br />Conviene jugar con el telefono en horizontal.
+            <b>Dedo derecho</b> mover &middot; <b>Dedo izquierdo</b> mirar &middot;
+            <b>Soltar</b> dispara solo &middot; <b>Tres dedos</b> diagnostico
           </p>
         </div>
       </section>
@@ -110,6 +115,12 @@
               <b id="esclusa-cuantos">0</b>
             </div>
           </div>
+
+          <!-- Lo que se lleva puesto (19B.7). Son los iconos y nada mas: sin
+               nombres y sin numeros. La pregunta que contesta es "que tengo",
+               no "cuanto da cada cosa", y esa fila se mira de reojo entre dos
+               peleas. Arranca vacia y aparece con la primera carta. -->
+          <div id="llevadas" class="llevadas hidden"></div>
         </div>
 
         <div class="hud-bottom">
@@ -141,6 +152,25 @@
           <div id="joystick" class="joystick hidden">
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           LAS TRES CARTAS (19B.2, 19B.5)
+           ====================================================================
+           Aparece cuando una esclusa abre, y el juego espera. Va APILADA y
+           no en tres columnas: en vertical, tres columnas dejan cada carta
+           en poco mas de cien pixeles de ancho y el texto —que es lo que
+           explica que hace— no entra.
+
+           Es el unico momento del juego con botones en pantalla, y no
+           contradice a D-28: el combate no tiene un solo boton, y esto no
+           es combate. El juego esta detenido. -->
+      <section id="screen-cartas" class="screen hidden">
+        <div class="panel panel-cartas">
+          <h2 id="cartas-titulo" class="title-sm">ELEGÍ UNA</h2>
+          <div id="cartas-lista" class="cartas-lista"></div>
+          <p class="hint desktop-only">1, 2 o 3 para elegir con el teclado</p>
         </div>
       </section>
 

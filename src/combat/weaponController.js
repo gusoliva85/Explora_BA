@@ -91,6 +91,23 @@ export class WeaponController {
      */
     this.arma = WEAPONS.pistol;
 
+    /**
+     * Los modificadores de las cartas (19B.2), o `null` sin cartas.
+     *
+     * -----------------------------------------------------------------------
+     * ENTRA COMO FUNCION Y NO COMO NUMEROS
+     * -----------------------------------------------------------------------
+     * Es `() => valores`, no `valores`. La diferencia importa: el jugador
+     * toma una carta **en medio de la mision**, y si el arma se hubiera
+     * quedado con una copia de los numeros al construirse, la carta no haria
+     * nada hasta reiniciar — y el criterio de salida de la fase dice
+     * *"elegir una la aplica al instante"*.
+     *
+     * Y sigue sin escribir `balance.js`: la tabla es la base y los
+     * modificadores devuelven valores nuevos.
+     */
+    this.valores = opt.valores ?? null;
+
     this.estado = EstadoArma.LISTA;
     this.restante = 0;
 
@@ -109,6 +126,25 @@ export class WeaponController {
     this.alFallar = opt.alFallar;
     this.alHacerRuido = opt.alHacerRuido;
     this.alDisparar = opt.alDisparar;
+  }
+
+  /**
+   * El arma **con las cartas puestas**.
+   *
+   * Es la tabla de balance mas lo que suman los modificadores, y es lo que
+   * usa todo el disparo. `this.arma` queda como la base, que es lo que
+   * permite comparar las dos cosas desde una prueba.
+   */
+  get efectiva() {
+    const v = this.valores?.();
+    if (!v) return this.arma;
+    return {
+      ...this.arma,
+      damage: v.dano,
+      cooldown: v.cadencia,
+      carriles: v.carriles,
+      repeticiones: v.repeticiones
+    };
   }
 
   get puedeAtacar() {
@@ -160,7 +196,8 @@ export class WeaponController {
       // nada y el combate se sentiria rigido.
       this.#resolverRafaga(pos, rumboGrados, objetivos);
       this.estado = EstadoArma.ESPERANDO;
-      this.restante = this.arma.cooldown;
+      // La espera sale del arma EFECTIVA: las cartas de ritmo la acortan.
+      this.restante = this.efectiva.cooldown;
       return;
     }
 
@@ -206,22 +243,26 @@ export class WeaponController {
    * tendria forma de relacionar una cosa con la otra.
    */
   #resolverRafaga(pos, rumboGrados, objetivos = []) {
-    const arma = this.arma;
+    const arma = this.efectiva;
 
     for (const p of proyectilesDeRafaga(arma)) {
       /*
-       * Hoy todos los proyectiles se resuelven como rayo, porque hoy hay
-       * **uno solo** y es el apuntado.
+       * TODOS SE RESUELVEN COMO RAYO, TAMBIEN LOS EXTRA, Y ES UNA ETAPA
+       * ---------------------------------------------------------------------
+       * Con las cartas de conteo ya hay mas de uno, asi que lo que decia
+       * este comentario —"hoy hay uno solo"— dejo de ser cierto. Lo que
+       * sigue siendo cierto es que **ninguno vuela todavia**: un carril
+       * extra es un rayo instantaneo en su angulo.
        *
-       * Los `tipo: 'proyectil'` —que vuelan y pueden errar— no estan
-       * implementados a proposito: con `carriles: 1` no existe ninguno, y
-       * un sistema de proyectiles con cero proyectiles seria codigo que no
-       * se puede probar jugando, que es justo lo que la Fase 16 estuvo
-       * ocho tareas borrando. Llegan con la primera carta que produzca un
-       * segundo proyectil (19B).
+       * Y la parte importante de D-36 se cumple igual: el indice 0 va al
+       * blanco elegido y no falla; los extra salen **en una direccion** y
+       * **si pueden errar**, porque a doce grados puede no haber nadie. Eso
+       * es lo que los hace una decision y no un numero.
        *
-       * Lo que si esta decidido y escrito es **cual es cual**: el indice 0
-       * es el tiro apuntado y no falla (D-36); el resto vuela.
+       * Lo que falta y es la 19B.10 son los proyectiles que de verdad
+       * viajan: sin ellos no hay rebote, rebote de pared ni Muerte Nova,
+       * que son las tres cartas que necesitan un objeto en el aire. Se
+       * hacen con la reserva de objetos medida, no antes.
        */
       this.#resolverProyectil(pos, rumboGrados + p.desvio, objetivos);
     }
@@ -239,7 +280,7 @@ export class WeaponController {
 
   /** Un proyectil de la rafaga, resuelto como rayo instantaneo. */
   #resolverProyectil(pos, rumbo, objetivos) {
-    const arma = this.arma;
+    const arma = this.efectiva;
 
     const impacto = blancoDelRayo(pos, rumbo, objetivos, {
       alcance: arma.range,

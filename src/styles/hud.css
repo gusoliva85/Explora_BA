@@ -484,3 +484,124 @@
   box-shadow: 0 10px 30px -12px rgba(255, 182, 39, 0.9);
 }
 .btn-primary:active { background: linear-gradient(180deg, #ffd470, #f0a81c); }
+
+/* --- Las tres cartas (19B.5) ----------------------------------------------
+   APILADAS, y es una decision medida y no una preferencia. En vertical,
+   tres columnas dejan cada carta en poco mas de cien pixeles de ancho: el
+   texto que explica que hace la carta entra en cinco renglones de cuatro
+   palabras, o no entra. Cruzando la pantalla entera, el icono va a la
+   izquierda y el nombre con la descripcion a la derecha, en dos renglones.
+
+   Y las tres caen bajo el pulgar sin recolocar la mano, que es el criterio
+   de salida de la fase. */
+
+.panel-cartas {
+  width: min(520px, 100%);
+  padding: 26px 18px 18px;
+}
+
+.cartas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.carta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  /* 76 px de alto minimo: es mas que los 54 de un boton del menu, porque
+     aca hay dos renglones de texto y porque el dedo llega apurado despues
+     de una pelea. */
+  min-height: 76px;
+  padding: 12px 16px 12px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--hud-ink);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hud-borde);
+  border-left: 4px solid var(--hud-borde);
+  border-radius: 14px;
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--sal),
+    background 0.16s linear,
+    border-color 0.16s linear,
+    opacity 0.26s linear;
+}
+.carta:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.12); }
+
+/* El eje pinta el filo izquierdo. No es decoracion: la mano trae tres ejes
+   distintos (19B.9), y el color es lo que hace ver de un vistazo que son
+   tres cosas distintas y no tres numeros. */
+.carta[data-eje='conteo']  { border-left-color: #6ab7ff; }
+.carta[data-eje='dano']    { border-left-color: var(--hud-rojo); }
+.carta[data-eje='ritmo']   { border-left-color: var(--hud-ambar); }
+.carta[data-eje='aguante'] { border-left-color: var(--hud-verde); }
+.carta[data-eje='caos']    { border-left-color: #c38bff; }
+
+.carta-num {
+  flex: 0 0 auto;
+  width: 18px;
+  color: var(--hud-dim);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.carta-icono {
+  flex: 0 0 auto;
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+.carta-icono .icono-carta { display: block; width: 100%; height: 100%; }
+
+.carta-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.carta-nombre {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+.carta-texto {
+  color: var(--hud-dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* La confirmacion visual. Sin esto el juego se reanuda tan rapido que el
+   jugador no alcanza a ver que tomo. */
+.carta.elegida {
+  background: rgba(255, 182, 39, 0.18);
+  border-color: var(--hud-ambar);
+  transform: scale(1.02);
+}
+.carta.descartada { opacity: 0.25; }
+
+/* La fila de lo que se lleva puesto (19B.7). */
+.llevadas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0;
+}
+.llevadas .icono-carta {
+  display: block;
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.llevadas-mas {
+  color: var(--hud-ink);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}

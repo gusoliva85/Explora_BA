@@ -67,6 +67,15 @@ export class PlayerController {
     this.bus = bus;
 
     this.health = PLAYER.maxHealth;
+    /**
+     * El techo de vida, que **ya no es una constante** (19B.12, D-44).
+     *
+     * Era `PLAYER.maxHealth` en todas partes. La carta *Aumentar HP* sube el
+     * techo un 20 % y no cura nada, asi que el maximo pasa a ser un dato del
+     * jugador y no de la tabla de balance. `balance.js` sigue siendo la base
+     * y no se escribe nunca (criterio de salida de la 19B).
+     */
+    this.maxHealth = PLAYER.maxHealth;
     this.radius = UNITS.playerRadius;
 
     /** Velocidad actual en el plano XZ. */
@@ -232,21 +241,61 @@ export class PlayerController {
     if (this.invulnerableFor > 0 || this.health <= 0) return false;
     this.health = Math.max(0, this.health - amount);
     this.invulnerableFor = PLAYER.damageInvulnerability;
-    this.bus.emit(EV.PLAYER_DAMAGED, { amount, health: this.health, source });
+    this.bus.emit(EV.PLAYER_DAMAGED, {
+      amount, health: this.health, maxHealth: this.maxHealth, source
+    });
     if (this.health === 0) this.bus.emit(EV.PLAYER_DIED, { source });
     return true;
   }
 
+  /**
+   * Curar (19B.12).
+   *
+   * -------------------------------------------------------------------------
+   * ESTO EXISTIA Y NO LO LLAMABA NADIE
+   * -------------------------------------------------------------------------
+   * Quedo del boton de curarse, que se fue en la 16.1 con los items. Lo que
+   * cambio en la 19B es quien lo llama: **la carta `Sanar`**, una sola vez y
+   * al tomarla. No devuelve ningun boton y no contradice a D-31 —el daño
+   * sigue sin regenerarse solo— porque no hay nada que lo llame en el bucle.
+   *
+   * Y el techo es `this.maxHealth`, no `PLAYER.maxHealth`: con *Aumentar HP*
+   * tomada, curarse llena hasta 144. Si leyera la tabla, los 24 puntos de
+   * arriba del techo base serian inalcanzables y la carta de HP valdria la
+   * mitad de lo que dice.
+   */
   heal(amount) {
     const before = this.health;
-    this.health = Math.min(PLAYER.maxHealth, this.health + amount);
+    this.health = Math.min(this.maxHealth, this.health + amount);
     if (this.health !== before) {
-      this.bus.emit(EV.PLAYER_HEALED, { amount: this.health - before, health: this.health });
+      this.bus.emit(EV.PLAYER_HEALED, {
+        amount: this.health - before, health: this.health, maxHealth: this.maxHealth
+      });
     }
   }
 
+  /**
+   * Sube el techo de vida sin curar nada (`Aumentar HP`).
+   *
+   * **No toca la vida actual, y eso es la carta.** Con 30 de vida y el
+   * maximo en 144, el jugador queda con 30 de 144 — que se siente como una
+   * carta que no hizo nada, y es justo el sintoma que el texto de la carta
+   * tiene que resolver (D-44, 19B.5). Bajar el techo si recorta la vida
+   * actual, porque si no, reiniciar dejaria a Gus con mas vida que su
+   * maximo.
+   */
+  setMaxHealth(valor) {
+    this.maxHealth = valor;
+    if (this.health > valor) this.health = valor;
+  }
+
   reset(x, z, yaw = 0) {
-    this.health = PLAYER.maxHealth;
+    // El techo vuelve a la base: las cartas se pierden al morir (19B.8), y
+    // si el maximo no volviera, Gus arrancaria la partida siguiente con el
+    // techo de la anterior y 120 de vida — una barra a dos tercios sin
+    // motivo visible.
+    this.maxHealth = PLAYER.maxHealth;
+    this.health = this.maxHealth;
     this.invulnerableFor = 0;
     this.teleport(x, z, yaw);
   }

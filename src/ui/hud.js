@@ -2,6 +2,16 @@ import { State } from '../core/gameState.js';
 import { EV } from '../core/events.js';
 import { PLAYER } from '../config/balance.js';
 import { device } from '../core/device.js';
+import { icono } from '../cartas/iconos.js';
+
+/**
+ * Cuantos iconos de carta entran en la fila de arriba (19B.7).
+ *
+ * Cinco, y despues un "+2". Con siete controles pueden llegar a ser siete,
+ * y siete iconos al lado del objetivo y de la brujula empujan la fila a dos
+ * renglones — que es exactamente lo que la 19C.2 vino a arreglar.
+ */
+const VISIBLES_EN_FILA = 5;
 
 /**
  * Interfaz en DOM sobre el canvas.
@@ -26,6 +36,9 @@ export class Hud {
         [State.MENU]: document.getElementById('screen-boot'),
         [State.LOADING]: document.getElementById('screen-loading'),
         [State.PAUSED]: document.getElementById('screen-paused'),
+        // La pantalla de cartas la muestra y la oculta `PantallaDeCartas`,
+        // que es quien sabe que cartas hay. Por eso NO esta en este mapa:
+        // si estuviera, el HUD la mostraria vacia al entrar al estado.
         [State.MISSION_COMPLETE]: document.getElementById('screen-complete'),
         [State.GAME_OVER]: document.getElementById('screen-gameover')
       },
@@ -48,6 +61,7 @@ export class Hud {
       brujulaCalle: document.getElementById('brujula-calle'),
       esclusa: document.getElementById('esclusa'),
       esclusaCuantos: document.getElementById('esclusa-cuantos'),
+      llevadas: document.getElementById('llevadas'),
       dano: document.getElementById('dano')
       /*
        * Habia un `btnAttack` y se fue en la 16.8. Lo leia `setArma()`, para
@@ -65,11 +79,16 @@ export class Hud {
     });
 
     bus.on(EV.STATE_CHANGED, ({ to }) => this.#showForState(to));
-    bus.on(EV.PLAYER_DAMAGED, ({ health }) => {
-      this.setHealth(health);
+    /*
+     * El techo viaja en el evento (19B.12). El HUD no conoce al jugador —no
+     * puede preguntarselo— y con *Aumentar HP* el maximo ya no esta en la
+     * tabla de balance. Quien emite el daño es quien sabe cual es.
+     */
+    bus.on(EV.PLAYER_DAMAGED, ({ health, maxHealth }) => {
+      this.setHealth(health, maxHealth);
       this.destelloDano();
     });
-    bus.on(EV.PLAYER_HEALED, ({ health }) => this.setHealth(health));
+    bus.on(EV.PLAYER_HEALED, ({ health, maxHealth }) => this.setHealth(health, maxHealth));
     bus.on(EV.OBJECTIVE_CHANGED, ({ text }) => this.setObjective(text));
     bus.on(EV.CHECKPOINT_REACHED, ({ label }) => this.flash(label));
     /*
@@ -96,7 +115,16 @@ export class Hud {
 
     // El HUD se mantiene visible detras de pausa y resultados: ver la vida
     // con la que terminaste es informacion util.
-    const showHud = [State.PLAYING, State.PAUSED, State.MISSION_COMPLETE, State.GAME_OVER].includes(state);
+    /*
+     * El HUD se queda visible detras de las cartas, y eso importa: la
+     * decision de tomar `Sanar` en vez de una de daño se toma mirando la
+     * barra de vida. Sin el HUD, el jugador tendria que acordarse de con
+     * cuanta vida llego.
+     */
+    const showHud = [
+      State.PLAYING, State.PAUSED, State.CARTAS,
+      State.MISSION_COMPLETE, State.GAME_OVER
+    ].includes(state);
     this.el.hud.classList.toggle('hidden', !showHud);
     this.el.joystick.classList.toggle('hidden', !(device.isTouch && state === State.PLAYING));
   }
@@ -125,8 +153,25 @@ export class Hud {
    * sola, siempre dice lo mismo, asi que lo dice el HTML y nadie lo toca.
    */
 
-  setHealth(value) {
-    const pct = Math.max(0, Math.min(100, (value / PLAYER.maxHealth) * 100));
+  /**
+   * La barra de vida.
+   *
+   * -------------------------------------------------------------------------
+   * EL MAXIMO ES UN PARAMETRO, Y DESDE LA 19B TIENE QUE SERLO
+   * -------------------------------------------------------------------------
+   * Leia `PLAYER.maxHealth` directo de la tabla. Con la carta *Aumentar HP*
+   * el techo sube a 144 y la tabla sigue diciendo 120: la barra se habria
+   * dibujado al 120 % —o sea desbordada y clavada— con la vida llena.
+   *
+   * Y la barra tiene que mostrar la fraccion, no el numero absoluto, porque
+   * es lo que decide si el jugador para a pelear o sigue corriendo.
+   *
+   * @param {number} value vida actual
+   * @param {number} [maximo] el techo de AHORA. Sin esto, el de la tabla
+   */
+  setHealth(value, maximo = PLAYER.maxHealth) {
+    const techo = maximo > 0 ? maximo : PLAYER.maxHealth;
+    const pct = Math.max(0, Math.min(100, (value / techo) * 100));
     this.el.healthFill.style.width = `${pct}%`;
     this.el.healthText.textContent = String(Math.ceil(value));
 
@@ -213,6 +258,65 @@ export class Hud {
     // para un numero que cambia cada varios segundos es tirar cuadros.
     if (this.el.esclusaCuantos.textContent !== texto) {
       this.el.esclusaCuantos.textContent = texto;
+    }
+  }
+
+  /**
+   * La fila de lo que se lleva puesto (19B.7).
+   *
+   * -------------------------------------------------------------------------
+   * SOLO ICONOS: SIN NOMBRES Y SIN NUMEROS
+   * -------------------------------------------------------------------------
+   * La pregunta que esta fila contesta es **"que tengo"**, y se mira de
+   * reojo mientras se corre. Un nombre no se lee corriendo y un numero
+   * —"+45 % de daño"— contesta otra pregunta, la de cuanto da cada cosa,
+   * que es la que ya contesto la pantalla de eleccion cuando el juego
+   * estaba detenido.
+   *
+   * Y hay un tope: con siete controles pueden llegar a ser siete iconos, y
+   * siete no entran en la fila de arriba al lado del objetivo y la brujula.
+   * Entran cinco y despues un "+2".
+   *
+   * @param {Array<{id:string, nombre:string}>} cartas en el orden en que se tomaron
+   */
+  setLlevadas(cartas) {
+    const el = this.el.llevadas;
+    if (!el) return;
+
+    el.classList.toggle('hidden', cartas.length === 0);
+    if (cartas.length === 0) {
+      el.replaceChildren();
+      return;
+    }
+
+    /*
+     * Se redibuja sola cuando CAMBIA la lista, igual que el nombre de la
+     * calle en la brujula. Esto se llama al tomar una carta, o sea siete
+     * veces en toda la partida, pero el HUD ya se equivoco una vez en esto
+     * —el nombre del arma escribia en el DOM sesenta veces por segundo— y
+     * la firma cuesta una linea.
+     */
+    const firma = cartas.map((c) => c.id).join('|');
+    if (el.dataset.firma === firma) return;
+    el.dataset.firma = firma;
+
+    el.replaceChildren();
+    const visibles = cartas.slice(0, VISIBLES_EN_FILA);
+    for (const c of visibles) {
+      const span = document.createElement('span');
+      span.className = 'llevada';
+      // El SVG lo genera el juego a partir de un id del catalogo: no hay
+      // ni un caracter de dato externo adentro. El nombre, que si es
+      // contenido, va en el `title` por `textContent` del atributo.
+      span.innerHTML = icono(c.id);
+      span.title = c.nombre;
+      el.append(span);
+    }
+    if (cartas.length > visibles.length) {
+      const mas = document.createElement('span');
+      mas.className = 'llevadas-mas';
+      mas.textContent = `+${cartas.length - visibles.length}`;
+      el.append(mas);
     }
   }
 
