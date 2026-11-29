@@ -429,3 +429,184 @@ test.describe('reinicio limpio', () => {
     expect(errores).toEqual([]);
   });
 });
+
+/**
+ * ===========================================================================
+ * LA CADENA ENTERA: QUINCE PUERTAS, QUINCE CONTROLES Y LA META (21.8)
+ * ===========================================================================
+ * **El criterio de salida de la fase 21.** De Av. Independencia 3250 a
+ * Billinghurst 250, sin saltearse ninguna puerta.
+ *
+ * ---------------------------------------------------------------------------
+ * QUE PRUEBA, Y QUE NO. CONVIENE SER EXACTO
+ * ---------------------------------------------------------------------------
+ * Prueba **la cadena**: que cada cuadra se pueda limpiar, que su puerta abra,
+ * que cruzarla caminando marque el control, que la ventana del mundo acompañe
+ * sin dejar a Gus adentro de nada, y que la meta llegue al final.
+ *
+ * **No** prueba la navegación con obstáculos: eso lo cubre
+ * `recorrido.spec.js`, que mide la ruta entera con todos los autos y árboles
+ * puestos. Y no lo prueba por un motivo concreto: la primera versión de esta
+ * prueba era un conductor automático con el teclado, y pasó **siete minutos
+ * esquivando autos sin avanzar un solo control**. Un robot que sepa manejar es
+ * un proyecto aparte; lo que esta prueba tiene que contestar es si la misión se
+ * puede terminar.
+ *
+ * Así que avanza por el eje de la calle a pasos cortos, y **cada puerta se
+ * cruza caminando de verdad** — que es lo único que verifica que la hoja se
+ * corrió y su colisión se fue.
+ */
+test('la cadena completa: las 15 puertas, los 15 controles y la meta', async ({ page }) => {
+  test.setTimeout(900000);
+
+  const errores = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errores.push(m.text());
+  });
+
+  await page.goto('/');
+  await page.locator('#btn-start').click();
+  await expect(page.locator('#screen-hud')).toBeVisible();
+
+  // El caudal se acelera: lo que se mide es la cadena, no el ritmo (fase 23).
+  await page.evaluate(() => {
+    globalThis.game.zombis.caudal.segundos = 0.4;
+  });
+
+  const cuantos = await page.evaluate(() => globalThis.game.esclusa.puertas.length);
+  expect(cuantos).toBe(15);
+
+  let despegues = 0;
+
+  for (let i = 0; i < cuantos; i++) {
+    /*
+     * 1. Caminar hasta la puerta, a pasos cortos sobre el eje de la calle.
+     *
+     * Va PRIMERO, y la primera versión lo tenía al final: con Gus parado en el
+     * punto de aparición, los zombis del fondo de la cuadra **no entran** —la
+     * ventana de encendido son 55 m— así que el tramo no se podía limpiar y la
+     * puerta del control 1 no abría nunca. La prueba decía "no abrió" cuando
+     * lo correcto era "el jugador no llegó".
+     */
+    await page.evaluate(async (indice) => {
+      const g = globalThis.game;
+      const desde = { x: g.player.position.x, z: g.player.position.z };
+      const ck = g.mission.mission.checkpoints[indice].plano;
+      const meta = { x: ck.x - ck.dirX * 8, z: ck.z - ck.dirZ * 8 };
+      const pasos = 24;
+      for (let k = 1; k <= pasos; k++) {
+        const u = k / pasos;
+        g.player.teleport(
+          desde.x + (meta.x - desde.x) * u,
+          desde.z + (meta.z - desde.z) * u,
+          g.player.yaw
+        );
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+    }, i);
+
+    // 2. Limpiar la cuadra hasta que la puerta abra, matando lo que entra.
+    const limpio = await page.evaluate(async (indice) => {
+      const g = globalThis.game;
+      const tramo = g.esclusa.puertas[indice].tramo;
+      let t = 0;
+      let listo;
+      const fin = new Promise((res) => { listo = res; });
+      const paso = (dt) => {
+        t += dt;
+        if (g.state.current === 'CARTAS') {
+          const elegida = g.cartas.pantalla.cartas[0]?.id;
+          g.cartas.pantalla.ocultar();
+          if (elegida) g.cartas.tomar(elegida);
+        }
+        for (const z of g.zombis.enJuego) {
+          if (z.vivo) z.recibirDaño(999, { fuente: 'prueba' });
+        }
+        if (t > 25 || g.esclusa.estado(tramo) !== 'CERRADA') {
+          g.app.off('update', paso);
+          listo();
+        }
+      };
+      g.app.on('update', paso);
+      await fin;
+      return {
+        abrio: g.esclusa.estado(tramo) !== 'CERRADA',
+        vivos: g.zombis.vivosEnTramo(tramo),
+        segundos: +t.toFixed(1)
+      };
+    }, i);
+
+    expect(
+      limpio.abrio,
+      `la puerta del control ${i + 1} no abrió: quedan ${limpio.vivos} vivos`
+    ).toBe(true);
+
+    // 3. Cruzarla CAMINANDO. Es lo único que prueba que la hoja y su colisión
+    //    se fueron de verdad.
+    await page.evaluate((indice) => {
+      const g = globalThis.game;
+      const ck = g.mission.mission.checkpoints[indice];
+      const p = ck.plano;
+      // Seis metros antes de la hoja, encarado hacia ella.
+      g.player.teleport(p.x - p.dirX * 6, p.z - p.dirZ * 6, g.rumbo.rumboHacia(p.dirX, p.dirZ));
+      g.camera.reset(g.player.yaw);
+      g.camera.setStreetHeading(g.mission.streetHeading(g.player.position));
+      g.camera.snapToStreet();
+    }, i);
+
+    await page.keyboard.down('KeyW');
+    const cruce = await page.evaluate(
+      async (indice) =>
+        new Promise((listo) => {
+          const g = globalThis.game;
+          let t = 0;
+          let despegado = 0;
+          const paso = (dt) => {
+            t += dt;
+            if (g.player.ultimoDespegue > 0) despegado++;
+            if (g.state.current === 'CARTAS') {
+              const elegida = g.cartas.pantalla.cartas[0]?.id;
+              g.cartas.pantalla.ocultar();
+              if (elegida) g.cartas.tomar(elegida);
+            }
+            if (g.mission.nextCheckpoint > indice || t > 6) {
+              g.app.off('update', paso);
+              listo({ control: g.mission.nextCheckpoint, despegado });
+            }
+          };
+          g.app.on('update', paso);
+        }),
+      i
+    );
+    await page.keyboard.up('KeyW');
+    despegues += cruce.despegado;
+
+    expect(
+      cruce.control,
+      `cruzó la puerta ${i + 1} pero el control no se marcó`
+    ).toBe(i + 1);
+
+    console.log(
+      `[cadena] control ${i + 1}/15 · la puerta abrió en ${limpio.segundos}s y se cruzó caminando`
+    );
+
+  }
+
+  // 4. La meta.
+  await page.evaluate(async () => {
+    const g = globalThis.game;
+    const meta = g.mission.mission.route[g.mission.mission.goal.atRouteIndex];
+    g.player.teleport(meta.x, meta.z, g.player.yaw);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+
+  await expect(page.locator('#screen-complete')).toBeVisible();
+
+  /*
+   * Y ni un despegue cruzando puertas: si algo apareció encima de Gus, el
+   * mundo se está construyendo tarde (21.3).
+   */
+  expect(despegues, 'hubo que despegar a Gus de algo al cruzar una puerta').toBe(0);
+  expect(errores).toEqual([]);
+});
