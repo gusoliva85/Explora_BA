@@ -68,11 +68,12 @@ Gus, los zombis, los autos y las casas son cajas. Acá dejan de serlo.
 **La escala manda (D-39): todo se mide contra una puerta de 2,10 m.**
 Lo que se use se copia a `public/modelos/` y se anota en `visual/ASSET_AUDIT.md`.
 
-- [ ] **22.1 El adelgazador** `tools/adelgazar-glb.mjs`: baja el peso de los modelos. Es lo que decide si entran *(era 20.1)*
-- [ ] **22.2 Prueba:** que falle si el juego menciona `_assets/` *(era 20.2)*
+- [x] **22.1 El adelgazador** ✅ *29/11 — `tools/adelgazar-glb.mjs`, 14 pruebas.* Tira las texturas que el estilo mate **no puede mostrar**: la de relieve y la de metalness. En el zombi del banco son **1,77 MB de 3,97** —peso que el jugador descarga y no ve nunca— y queda en 2,20 MB con su color, sus 21 huesos y sus 6 animaciones intactos. Lo delicado no es tirar: es **reindexar**, porque un accessor corrido no falla, devuelve otra geometría. Y fija `metallicFactor: 0`, porque sin el mapa glTF usa 1 por omisión y el modelo saldría **cromado**
+- [x] **22.2 Prueba: el juego no mira el taller** ✅ *29/11 — `tests/assets.test.js`.* Una ruta a `_assets/` anda perfecto en esta máquina y falla en cualquier otra, **y no al compilar sino en el navegador de otra persona**. La prueba permite nombrarla en comentarios —explicar la regla no puede estar prohibido— y verifica también lo contrario: que las herramientas **sí** puedan mirarla, para que nadie la prohíba de más. Y que cada modelo de `public/modelos/` tenga su fila de licencia: sin eso no se puede publicar
+- [x] **22.1 ter El conversor de OBJ** ✅ *29/11 — `tools/obj-a-glb.mjs`, 19 pruebas.* **El bloqueante de la fase no existía.** El plan decía que las armas y los autos estaban sólo en `.fbx` y que hacía falta Blender; los dos packs traen **también OBJ**, que es texto, y su MTL trae **colores planos**, que es justo lo que usa un juego mate (D-33). Convertido: el **taxi en 170 KB** con 3.278 triángulos y medidas de auto real (1,81 × 1,31 × 4,22 m), y las **11 pistolas y revólveres** de la 22.5. Y el conversor **mide** el modelo, que es lo que permite respetar D-39: el pack de autos ya viene en metros y el de armas viene ocho veces más grande — dos packs, dos escalas, por eso se mide y no se asume
 - [ ] **22.3 Gus**, contra la foto de `personajes/Gus.jpeg`: campera de cuero negro *(era 20.7 y 12R.11)*
 - [ ] **22.4 Las animaciones de Gus:** quieto apuntando, correr, disparar, morir *(era 20.11)*
-- [ ] **22.5 El arma de Gus.** Te muestro los 11 modelos renderizados y elegís *(era 20.8)*
+- [ ] **22.5 El arma de Gus.** Te muestro los 11 modelos renderizados y elegís *(era 20.8)*. ✅ *El bloqueante se cayó: ver 22.1 ter*
 - [ ] **22.6 El zombi**, con sus 6 animaciones: caminar, correr, golpear, morder, trastabillar, morir *(era 20.4 y 12R.12)*
 - [ ] **22.7 Los autos**, con taxi. Son la cobertura del combate y lo que tapa las emboscadas *(era 20.9 y 12R.8)*
 - [ ] **22.8 Las fachadas porteñas:** una cuadra tipo que se repita bien, no 16 a mano *(era 12R.10)*
