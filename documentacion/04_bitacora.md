@@ -7646,6 +7646,81 @@ de gastarle un control.
 
 ---
 
+## 19B.9 — El sorteo, que es la única parte de las cartas que el jugador no ve
+
+**28/11/2026.** Primera tarea de la 19B después del sistema. Y la elegí
+primera —antes que la pantalla, antes del enganche— por un motivo que recién
+se entiende escribiéndola: **el sorteo es lo único de las cartas que el
+jugador no puede ver.**
+
+Ve la mano que salió. No ve las que no salieron. Si el reparto está mal, el
+síntoma que llega es *"se siente injusto"* o *"se volvió aburrido"*, y eso no
+se puede depurar jugando: no hay nada en pantalla que señale el problema. Es
+el mismo caso que la esclusa —si se equivoca, la partida es imposible y el
+jugador ve "queda 1" y no encuentra a nadie— y se resuelve igual: lógica
+pura, con semilla, y probada con cuatrocientas manos en vez de con una.
+
+### Las dos reglas, y por qué la segunda es más importante que la primera
+
+**(a) Tres ejes distintos por mano.** Tres cartas de daño no son una
+decisión: son tres números y el jugador elige el más grande. El eje de una
+carta es la pregunta que la mano le hace —*¿querés más tiros, más daño, más
+ritmo, más aguante o más lío?*— y una mano que hace tres veces la misma
+pregunta no pregunta nada.
+
+**(b) El primer control es todo conteo.** Ésta es la que de verdad arregla
+algo, y viene de D-44: con un solo proyectil, la carta más fuerte del mazo
+—*Mejora de Ataque Premium*, +30 %— regala **7,5 de daño por ráfaga**. Un
+jugador que gasta su primera decisión en la carta más fuerte y no siente
+nada aprende exactamente lo contrario de lo que el sistema quiere enseñarle.
+
+Y la cuenta cerró sin forzar nada, que fue la sorpresa agradable: el eje del
+conteo tiene **exactamente tres cartas** para Guerrero —disparo múltiple,
+tiro doble, disparos diagonales—. La primera mano de la partida es esas tres,
+y la primera decisión pasa a ser *cómo querés que se multiplique tu disparo*,
+con las tres respuestas sobre la mesa. No lo diseñé así: estaba ahí.
+
+### Lo que apareció escribiéndolo: sortear la carta no es sortear el eje
+
+Lo primero que escribí fue lo obvio —sacar tres cartas al azar y descartar
+las que repitieran eje— y está mal, de una manera que no se ve leyéndolo.
+
+Para Gus, el eje `daño` tiene cuatro cartas y `ritmo` tiene dos. Sorteando
+cartas, `daño` sale el doble de seguido que `ritmo`, **y nadie decidió eso**:
+salió de cuántas cartas tiene cada familia, que es un dato de contenido y no
+de diseño. Si mañana se agrega una carta de daño, la distribución del sorteo
+cambia sola.
+
+Se sortea **el eje primero** y después la carta dentro del eje. Las preguntas
+valen todas lo mismo, y la cantidad de respuestas que tiene cada una no es
+asunto del sorteo. Hay una prueba que lo fija: `daño` y `ritmo` tienen que
+salir en el mismo orden de magnitud, aunque tengan cuatro cartas y dos.
+
+### La tercera regla, la que se ajusta jugando
+
+El eje `aguante` pesa el triple cuando a Gus le falta vida —por debajo del
+40 %, que sobre 120 son 48, o sea **cinco mordidas de las doce que matan**—.
+
+El motivo es D-31: el daño es permanente. Llegar con 20 de vida al cuarto
+control no es un mal rato, es una partida ya perdida que todavía no terminó.
+La decisión que describió Gus —*sacrificar ataque por curación*— sólo existe
+si la curación está sobre la mesa en el momento en que duele, y con sorteo
+plano lo más probable es que no salga.
+
+**Y hay una prueba que verifica que NO siempre salga**, que es el error
+opuesto y es peor porque no se ve: si estar herido garantizara curación, el
+juego estaría tomando la decisión por el jugador y él creería que la tomó.
+El peso es 3, no infinito.
+
+### Y una regla que se rompe a propósito
+
+Al final de una partida larga el mazo queda corto: pueden quedar dos cartas
+de caos y nada más. Ahí la regla (a) no se puede cumplir, y el código
+**la rompe y reparte tres cartas igual**. El jugador no sabe que existe una
+regla de ejes; sí se da cuenta de que la tercera carta falta.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |
