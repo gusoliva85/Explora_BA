@@ -8029,6 +8029,75 @@ Esa es la regla nueva de la fase, y acá se pagó sola.
 
 ---
 
+## 21.3 — Gus saltaba cinco metros, y el culpable era el solver de colisiones
+
+**29/11/2026.** Gus: *"cuando llego al punto, el personaje salta a una posición
+X"*. Eran dos cosas, y la segunda llevaba meses ahí esperando una caja
+suficientemente grande.
+
+### La instrumentación resolvió el caso, no el razonamiento
+
+Lo anoto primero porque es lo transferible. Tres mediciones, en este orden, y
+cada una descartó una familia entera de causas:
+
+1. **Espiar `teleport`.** Cero llamadas. Nadie lo mueve a propósito: no es un
+   punto de reaparición, ni la cámara, ni la ventana del mundo.
+2. **Leer su velocidad durante el salto.** Cero. No se movió él.
+3. **Listar qué cajas tenía alrededor.** Un `corte` y un `building`, y en los
+   saltos chicos, `dentro: true`.
+
+Con eso el problema dejó de ser "algo mueve a Gus" y pasó a ser "la colisión lo
+expulsa". Mis tres primeras hipótesis —el respawn del control, el reencuadre de
+la cámara, la puerta sellada— quedaron descartadas sin tener que probar
+ninguna.
+
+### Bug 1 — El solver corregía un eje mirando el solape del otro
+
+`moveCircle` hacía lo clásico: mover en X y corregir X, mover en Z y corregir
+Z. Es el truco de toda la vida para deslizar por una pared y estaba bien.
+
+El agujero: al corregir X, la función preguntaba *"¿hay solape?"* —cualquier
+solape— y empujaba hasta el borde **X** más cercano. Pero el solape podía venir
+del otro eje. Gus camina por la vereda, roza un edificio en Z por quince
+centímetros, y el empujón en X lo manda al borde X de la manzana: **cuatro
+metros y medio**.
+
+Por eso hacía falta una caja grande para verlo. Con un auto o un árbol, el
+borde X está a un metro y el salto es un empujoncito que se lee como "choqué".
+Con una manzana entera, es un teletransporte.
+
+Ahora sale por **el eje de menor penetración**, que es el MTV de siempre:
+desliza igual —contra un muro de frente, el eje mínimo es el perpendicular, así
+que la componente paralela se conserva—, no puede saltar más que el radio más
+el paso, y deja **una sola** forma de salir de una caja en todo el juego en vez
+de dos. `#resolveAxis` se borró.
+
+### Bug 2 — La cuadra se construía con el jugador adentro
+
+La ventana del mundo se movía **al cruzar** el control, y eso llega tarde: el
+jugador ya está en la cuadra nueva cuando sus cajas de colisión aparecen. Una
+caja que aparece encima no tiene "lado por el que entró", así que el solver
+—incluso el nuevo— tiene que empujarlo, y eso es un salto por definición.
+
+Ahora la ventana se adelanta **en cuanto la puerta abre**, que es cuando ya se
+sabe que el jugador va a cruzar. Y la construcción se hace **mientras elige la
+carta**: el único momento de la partida en que el juego está detenido y el
+jugador está leyendo. Ahí la cola se drena entera, sin el límite de una cuadra
+por cuadro que rige mientras se juega, porque no hay nada que entrecortar.
+
+**El tiempo muerto de las cartas pasó a tener un trabajo**, y eso es lo mejor
+que salió de la tarea: dos sistemas que no se conocían —la pantalla de cartas y
+la construcción del mundo— se completan.
+
+### Lo que queda anotado
+
+`player.ultimoDespegue` está en el diagnóstico (F1). Si no es cero mientras se
+juega normal, significa que algo volvió a aparecer encima de Gus, y el problema
+estaría en el orden en que se construye el mundo, no en la colisión. Es el
+sensor que le faltaba a este bug para no haber vivido meses.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |

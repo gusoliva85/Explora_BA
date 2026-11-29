@@ -192,21 +192,44 @@ export class CollisionWorld {
     const sz = dz / steps;
 
     for (let i = 0; i < steps; i++) {
-      if (sx !== 0) {
-        x += sx;
-        const r = this.#resolveAxis(x, z, radius, 'x');
-        if (r !== null) {
-          x = r;
-          hitX = true;
-        }
-      }
-      if (sz !== 0) {
-        z += sz;
-        const r = this.#resolveAxis(x, z, radius, 'z');
-        if (r !== null) {
-          z = r;
-          hitZ = true;
-        }
+      x += sx;
+      z += sz;
+
+      /*
+       * 🐛 ACA SE RESOLVIA EJE POR EJE, Y PRODUCIA SALTOS DE CINCO METROS
+       * ---------------------------------------------------------------------
+       * Lo que habia: mover en X y corregir X, mover en Z y corregir Z. La
+       * idea era buena —es el truco clasico para deslizar por una pared— y
+       * tenia un agujero que tardo en aparecer porque hace falta una caja
+       * **grande** para notarlo.
+       *
+       * Al corregir el eje X, la funcion preguntaba *"¿hay solape?"* y
+       * empujaba hasta el borde X mas cercano. Pero el solape podia venir
+       * **del otro eje**: Gus caminando por la vereda roza un edificio en Z
+       * por quince centimetros, y entonces el empujon en X lo manda al borde
+       * X de la manzana, que esta a **cuatro metros y medio**.
+       *
+       * Medido el 29/11 en los controles 1, 3 y 4: saltos de 4,3, 4,5 y 5,1 m
+       * en un cuadro, con la velocidad en cero y sin un solo `teleport`. Es el
+       * *"el personaje salta a una posicion X"* de Gus, literal.
+       *
+       * Lo que hay ahora: se mueve el paso completo y se sale por **el eje de
+       * menor penetracion** (el MTV de toda la vida). Eso:
+       *
+       *   - **sigue deslizando por la pared**, y por el mismo motivo: contra
+       *     un muro de frente, el eje minimo es el perpendicular, asi que la
+       *     componente paralela se conserva;
+       *   - **no puede saltar**, porque la correccion nunca es mayor que el
+       *     radio mas el paso;
+       *   - y es el mismo criterio que `despegar`, asi que hay una sola forma
+       *     de salir de una caja en todo el juego y no dos.
+       */
+      const salida = this.despegar(x, z, radius);
+      if (salida.movido > 0) {
+        if (salida.x !== x) hitX = true;
+        if (salida.z !== z) hitZ = true;
+        x = salida.x;
+        z = salida.z;
       }
     }
 
@@ -214,38 +237,105 @@ export class CollisionWorld {
   }
 
   /**
-   * Si el circulo penetra alguna caja, devuelve la coordenada corregida del
-   * eje indicado. Devuelve null si no hay penetracion.
+   * ===========================================================================
+   * DESPEGAR: sacar al circulo de una caja por el camino MAS CORTO (21.3)
+   * ===========================================================================
+   * Se usa **antes** de mover, para el caso en que el circulo ya esta adentro
+   * de algo sin haberse movido.
+   *
+   * ---------------------------------------------------------------------------
+   * POR QUE NO ALCANZA CON `moveCircle`
+   * ---------------------------------------------------------------------------
+   * `moveCircle` resuelve **por el eje en el que se movio**, y eso es lo
+   * correcto mientras el circulo venga de afuera: empuja hacia el lado por el
+   * que entro y produce el deslizar por la pared.
+   *
+   * Pero si la caja **aparecio encima** —una cuadra que se construye con el
+   * jugador adentro— no hay "lado por el que entro", y entonces el eje del
+   * movimiento es casual. Con una valla de corte de trece metros de largo, el
+   * borde mas cercano de ESE eje puede estar a seis metros y medio: el jugador
+   * sale disparado.
+   *
+   * Medido el 29/11 en los controles 1, 3 y 4: saltos de **3,2 a 5,1 metros**
+   * en un solo cuadro, con la velocidad del jugador en cero y sin que nadie
+   * llamara a `teleport`. Y despues un ping-pong de 1,4 m entre dos cajas,
+   * porque cada cuadro lo expulsaba al lado opuesto.
+   *
+   * Esto en cambio elige **el eje de menor penetracion**, que es la salida
+   * minima y la unica estable: con una pared delgada siempre sale de costado,
+   * y nunca recorre el largo.
+   *
+   * @returns {{x:number, z:number, movido:number}} la posicion ya despegada
    */
-  #resolveAxis(x, z, radius, axis) {
-    let corrected = null;
-    let value = axis === 'x' ? x : z;
+  despegar(x, z, radius) {
+    let px = x;
+    let pz = z;
+    let movido = 0;
 
-    for (const b of this.query(x, z, radius)) {
-      // Punto de la caja mas cercano al centro del circulo.
-      const nx = Math.max(b.minX, Math.min(x, b.maxX));
-      const nz = Math.max(b.minZ, Math.min(z, b.maxZ));
-      const ddx = x - nx;
-      const ddz = z - nz;
-      if (ddx * ddx + ddz * ddz >= radius * radius) continue;
+    /*
+     * Hasta tres pasadas: salir de una caja puede meter al circulo en otra
+     * —pasa en las esquinas, donde el corte y la fachada se tocan— y una sola
+     * pasada lo dejaria adentro de la segunda.
+     *
+     * Tres y no "hasta que salga": un bucle sin tope es un cuadro infinito
+     * cuando dos cajas se superponen de una forma que no tiene salida, y
+     * quedarse adentro es mejor que colgar el juego.
+     */
+    for (let pasada = 0; pasada < 3; pasada++) {
+      let peor = null;
+      let peorDentro = 0;
 
-      // Hay solape: empuja hacia el lado mas cercano del eje que se movio.
-      if (axis === 'x') {
-        const toLeft = b.minX - radius;
-        const toRight = b.maxX + radius;
-        value = Math.abs(x - toLeft) < Math.abs(x - toRight) ? toLeft : toRight;
-        x = value;
-      } else {
-        const toBack = b.minZ - radius;
-        const toFront = b.maxZ + radius;
-        value = Math.abs(z - toBack) < Math.abs(z - toFront) ? toBack : toFront;
-        z = value;
+      for (const b of this.query(px, pz, radius)) {
+        const nx = Math.max(b.minX, Math.min(px, b.maxX));
+        const nz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+        const ddx = px - nx;
+        const ddz = pz - nz;
+        const d2 = ddx * ddx + ddz * ddz;
+        if (d2 >= radius * radius) continue;
+
+        // Cuanto hay que empujar en cada eje para quedar justo afuera.
+        const salirIzq = px - (b.minX - radius);
+        const salirDer = b.maxX + radius - px;
+        const salirAtras = pz - (b.minZ - radius);
+        const salirAdel = b.maxZ + radius - pz;
+        const dentro = Math.min(salirIzq, salirDer, salirAtras, salirAdel);
+        if (dentro > peorDentro) {
+          peorDentro = dentro;
+          peor = { b, salirIzq, salirDer, salirAtras, salirAdel };
+        }
       }
-      corrected = value;
+
+      if (!peor) break;
+
+      // El menor de los cuatro: la salida mas corta.
+      const { salirIzq, salirDer, salirAtras, salirAdel } = peor;
+      const minimo = Math.min(salirIzq, salirDer, salirAtras, salirAdel);
+      if (minimo === salirIzq) px = peor.b.minX - radius;
+      else if (minimo === salirDer) px = peor.b.maxX + radius;
+      else if (minimo === salirAtras) pz = peor.b.minZ - radius;
+      else pz = peor.b.maxZ + radius;
+      movido += minimo;
     }
 
-    return corrected;
+    return { x: px, z: pz, movido };
   }
+
+  /*
+   * ---------------------------------------------------------------------------
+   * ACA VIVIA `#resolveAxis`, Y SE FUE EN LA 21.3
+   * ---------------------------------------------------------------------------
+   * Corregia **un** eje: preguntaba si habia solape y empujaba al borde mas
+   * cercano de ese eje. Era la mitad del truco de "mover en X, corregir X,
+   * mover en Z, corregir Z", que es como se desliza por una pared.
+   *
+   * Lo que tenia mal: el solape podia venir del OTRO eje. Gus rozando un
+   * edificio en Z por quince centimetros se iba al borde X de la manzana, a
+   * cuatro metros y medio. Medido: saltos de hasta 5,1 m en un cuadro.
+   *
+   * Lo reemplaza `despegar`, que sale por el eje de **menor** penetracion:
+   * desliza igual, no puede saltar, y deja una sola forma de salir de una
+   * caja en todo el juego en vez de dos.
+   */
 
   /**
    * Linea de vision entre dos puntos del plano XZ.

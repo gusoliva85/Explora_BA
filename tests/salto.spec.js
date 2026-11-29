@@ -50,8 +50,15 @@ test.describe('cruzar un control no mueve a Gus solo', () => {
 
     const cuantos = await page.evaluate(() => globalThis.game.esclusa.puertas.length);
     const saltos = [];
+    /*
+     * `SOLO_CONTROL=4` corre un solo control. Es para depurar: la prueba
+     * completa son quince saltos de control y siete minutos, y cuando se está
+     * siguiendo una pista eso es demasiado lento para iterar.
+     */
+    const soloUno = process.env.SOLO_CONTROL ? Number(process.env.SOLO_CONTROL) : null;
 
     for (let i = 0; i < cuantos; i++) {
+      if (soloUno !== null && i + 1 !== soloUno) continue;
       // 1. Limpiar la cuadra para que la puerta abra, igual que en esclusa.spec.
       const abrio = await page.evaluate(
         async ([indice, limite, caudal]) => {
@@ -92,6 +99,20 @@ test.describe('cruzar un control no mueve a Gus solo', () => {
         async ([segundos, margen]) => {
           const g = globalThis.game;
           const velocidad = g.balance.PLAYER.speed;
+
+          /*
+           * Se espía `teleport` para saber si a Gus LO MUEVEN o se mueve.
+           *
+           * Es la pregunta que parte el problema en dos: un teletransporte y
+           * una expulsión de la colisión se ven iguales desde afuera —Gus
+           * aparece en otro lado— y se arreglan en lugares distintos.
+           */
+          const teleports = [];
+          const teleportOriginal = g.player.teleport.bind(g.player);
+          g.player.teleport = (x, z, yaw) => {
+            teleports.push({ x: +x.toFixed(1), z: +z.toFixed(1), t: +t.toFixed(2) });
+            return teleportOriginal(x, z, yaw);
+          };
           let anterior = { x: g.player.position.x, z: g.player.position.z };
           const encontrados = [];
           let t = 0;
@@ -109,7 +130,22 @@ test.describe('cruzar un control no mueve a Gus solo', () => {
             const d = Math.hypot(p.x - anterior.x, p.z - anterior.z);
             const tope = velocidad * dt * margen;
             if (d > tope && d > 0.5) {
+              /*
+               * Qué había alrededor en ese instante. Es lo que convierte "Gus
+               * salta" en "Gus fue empujado por esto": sin el tag de la caja,
+               * el síntoma no dice de dónde viene.
+               */
+              const cerca = [...g.collision.query(p.x, p.z, 2.5)].map((b) => ({
+                tag: b.tag ?? '?',
+                dentro: p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ
+              }));
               encontrados.push({
+                cerca,
+                teleports: [...teleports],
+                velocidad: +g.player.velocidadActual.toFixed(1),
+                checkpoint: g.mission.nextCheckpoint,
+                tramoVentana: g.ventana.tramo,
+                pendientes: g.ventana.pendientes?.length ?? 0,
                 de: { x: +anterior.x.toFixed(1), z: +anterior.z.toFixed(1) },
                 a: { x: +p.x.toFixed(1), z: +p.z.toFixed(1) },
                 metros: +d.toFixed(1),
@@ -125,6 +161,7 @@ test.describe('cruzar un control no mueve a Gus solo', () => {
           };
           g.app.on('update', paso);
           await fin;
+          g.player.teleport = teleportOriginal;
 
           return {
             saltos: encontrados,
@@ -140,7 +177,10 @@ test.describe('cruzar un control no mueve a Gus solo', () => {
         saltos.push({ control: i + 1, ...s });
         console.log(
           `[control ${i + 1}] SALTO de ${s.metros} m en un cuadro de ${s.dt} s ` +
-          `(tope ${s.tope}): ${s.de.x},${s.de.z} → ${s.a.x},${s.a.z}`
+          `(tope ${s.tope}): ${s.de.x},${s.de.z} → ${s.a.x},${s.a.z} · ` +
+        `vel ${s.velocidad}, cp ${s.checkpoint}, ventana ${s.tramoVentana}, ` +
+        `pendientes ${s.pendientes}, teleports ${JSON.stringify(s.teleports)}, ` +
+        `cerca: ${JSON.stringify(s.cerca)}`
         );
       }
       if (medicion.saltos.length === 0) console.log(`[control ${i + 1}] sin saltos`);

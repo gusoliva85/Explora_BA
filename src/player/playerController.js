@@ -171,7 +171,33 @@ export class PlayerController {
     this.velocity.x = approach(this.velocity.x, targetX, rate * dt);
     this.velocity.z = approach(this.velocity.z, targetZ, rate * dt);
 
-    // 3. Mover y resolver colisiones.
+    /*
+     * 3. DESPEGARSE DE LO QUE APARECIO ENCIMA (21.3)
+     * -----------------------------------------------------------------------
+     * Antes de mover, se comprueba si Gus **ya esta adentro** de algo. Pasa
+     * cuando la cuadra se construye con el jugador parado ahi: la caja
+     * aparece y nadie la empujo.
+     *
+     * Y hay que resolverlo ANTES de mover, porque `moveCircle` empuja por el
+     * eje en el que uno se movio —correcto para quien viene de afuera— y con
+     * una penetracion preexistente ese eje es casual: con una valla de trece
+     * metros, el borde de ese eje puede estar a seis y medio. Medido: saltos
+     * de hasta 5,1 m en un cuadro.
+     *
+     * `movido` se guarda para el diagnostico: si esto corrige algo seguido,
+     * el problema esta en el orden en que se construye el mundo, no aca.
+     */
+    const antes = this.entity.getPosition();
+    const despegado = this.world.despegar(antes.x, antes.z, this.radius);
+    this.ultimoDespegue = despegado.movido;
+    if (despegado.movido > 0) {
+      this.entity.setPosition(despegado.x, 0, despegado.z);
+      // Y se frena: la velocidad que traia apuntaba adentro de la caja.
+      this.velocity.x = 0;
+      this.velocity.z = 0;
+    }
+
+    // 4. Mover y resolver colisiones.
     const pos = this.entity.getPosition();
     const res = this.world.moveCircle(
       { x: pos.x, z: pos.z },
@@ -186,7 +212,7 @@ export class PlayerController {
     this.entity.setPosition(res.x, 0, res.z);
 
     /*
-     * 4. Girar el personaje.
+     * 5. Girar el personaje.
      *
      * Normalmente mira hacia donde camina. Pero si viene un rumbo forzado
      * MANDA ESE, y entonces se puede caminar para un lado y mirar para el

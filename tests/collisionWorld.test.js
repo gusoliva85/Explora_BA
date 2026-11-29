@@ -210,3 +210,89 @@ describe('CollisionWorld.remove', () => {
     expect(w.grid.size).toBeLessThan(10);
   });
 });
+
+/**
+ * ===========================================================================
+ * DESPEGARSE DE LO QUE APARECIO ENCIMA (21.3)
+ * ===========================================================================
+ * El bug que Gus describió como *"llego al punto y el personaje salta a una
+ * posición X"*: la cuadra se construye con el jugador parado ahí, la caja
+ * aparece encima, y `moveCircle` lo expulsa **por el eje en el que se movía**
+ * —que con una penetración preexistente es casual—. Con una valla de corte de
+ * trece metros de largo, el borde de ese eje está a seis metros y medio.
+ *
+ * Medido en el juego: saltos de 3,2 a 5,1 m en un cuadro, con la velocidad
+ * del jugador en cero.
+ */
+describe('despegar', () => {
+  /** Una valla de corte: delgada en X, larga en Z. Las medidas son las reales. */
+  const valla = () => {
+    const w = new CollisionWorld(8);
+    w.add({ minX: -0.6, maxX: 0.6, minZ: -6.5, maxZ: 6.5 });
+    return w;
+  };
+
+  it('no toca al que no esta adentro', () => {
+    const r = valla().despegar(5, 0, 0.35);
+    expect(r.movido).toBe(0);
+    expect(r.x).toBe(5);
+    expect(r.z).toBe(0);
+  });
+
+  it('sale por el lado CORTO, aunque este parado en el medio', () => {
+    /*
+     * La prueba que da sentido al método. Parado en el centro de la valla, el
+     * borde más cercano en Z está a 6,5 m y el de X a 0,6: salir por Z es un
+     * salto de seis metros y medio, y salir por X es un paso de un metro.
+     */
+    const r = valla().despegar(0, 0, 0.35);
+    expect(Math.abs(r.x)).toBeCloseTo(0.95, 2);
+    expect(r.z).toBe(0);
+    expect(r.movido).toBeLessThan(1);
+  });
+
+  it('elige el lado mas cercano de ese eje', () => {
+    const izq = valla().despegar(-0.4, 0, 0.35);
+    expect(izq.x).toBeCloseTo(-0.95, 2);
+    const der = valla().despegar(0.4, 0, 0.35);
+    expect(der.x).toBeCloseTo(0.95, 2);
+  });
+
+  it('queda AFUERA de verdad, no en el borde', () => {
+    const mundo = valla();
+    const r = mundo.despegar(0.2, 3, 0.35);
+    // Y lo verifica el propio mundo: desde ahí, moverse cero no corrige nada.
+    const quieto = mundo.moveCircle({ x: r.x, z: r.z }, 0, 0, 0.35);
+    expect(quieto.x).toBeCloseTo(r.x, 5);
+    expect(quieto.z).toBeCloseTo(r.z, 5);
+  });
+
+  it('sale de dos cajas que se tocan, como en una esquina', () => {
+    /*
+     * El corte y la fachada se tocan en las esquinas, así que salir de uno
+     * puede meterte en el otro. Una sola pasada dejaría al jugador adentro de
+     * la segunda caja, que es justo el ping-pong de 1,4 m que se midió.
+     */
+    const w = new CollisionWorld(8);
+    w.add({ minX: -1, maxX: 1, minZ: -6, maxZ: 6 });
+    w.add({ minX: 0.5, maxX: 8, minZ: -1, maxZ: 1 });
+    const r = w.despegar(0.6, 0.2, 0.35);
+    const dentro = [...w.query(r.x, r.z, 0.35)].some((b) => {
+      const nx = Math.max(b.minX, Math.min(r.x, b.maxX));
+      const nz = Math.max(b.minZ, Math.min(r.z, b.maxZ));
+      return Math.hypot(r.x - nx, r.z - nz) < 0.35 - 1e-9;
+    });
+    expect(dentro, 'quedó adentro de la segunda caja').toBe(false);
+  });
+
+  it('no se cuelga si dos cajas no dejan salida', () => {
+    // Encerrado en una celda más chica que el propio radio: no hay salida
+    // posible y lo único que no puede pasar es que el cuadro no termine.
+    const w = new CollisionWorld(8);
+    w.add({ minX: -10, maxX: -0.1, minZ: -10, maxZ: 10 });
+    w.add({ minX: 0.1, maxX: 10, minZ: -10, maxZ: 10 });
+    const r = w.despegar(0, 0, 0.35);
+    expect(Number.isFinite(r.x)).toBe(true);
+    expect(Number.isFinite(r.z)).toBe(true);
+  });
+});

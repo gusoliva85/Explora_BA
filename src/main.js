@@ -1055,8 +1055,31 @@ document.addEventListener('visibilitychange', () => {
  * peor para tenerlo, porque es cuando el jugador acaba de cruzar una puerta
  * y viene de pelear.
  */
+/**
+ * A qué tramo tiene que apuntar la ventana (21.3).
+ *
+ * ---------------------------------------------------------------------------
+ * SE ADELANTA UN TRAMO EN CUANTO LA PUERTA ABRE
+ * ---------------------------------------------------------------------------
+ * Antes la ventana se movía **al cruzar** el control, y eso llegaba tarde: la
+ * cuadra que el jugador estaba pisando todavía se estaba armando, así que una
+ * caja de colisión podía aparecer **encima de él**. El solver lo expulsaba por
+ * el lado más cercano del eje en que se movía, y con una valla de corte de
+ * trece metros eso son saltos de hasta cinco metros. Es el bug que Gus
+ * describió como *"llego al punto y el personaje salta a una posición X"*.
+ *
+ * Con la puerta abierta ya se sabe que el jugador va a cruzar, y además **el
+ * juego se detiene para elegir una carta**: ahí hay tiempo de sobra para
+ * construir sin que se note un solo tirón. Ver el bucle principal.
+ */
+function tramoDeVentana() {
+  const t = mission.nextCheckpoint;
+  return esclusa.estado(t) === EstadoPuerta.ABIERTA ? t + 1 : t;
+}
+
 function actualizarVentana() {
-  if (mission.nextCheckpoint !== ventana.tramo) ventana.irAlTramo(mission.nextCheckpoint);
+  const quiero = tramoDeVentana();
+  if (quiero !== ventana.tramo) ventana.irAlTramo(quiero);
 
   /*
    * UNA sola tarea por cuadro (19C.4).
@@ -1269,6 +1292,28 @@ app.on('update', (rawDt) => {
     }, camera.yaw);
   }
 
+  /*
+   * MIENTRAS SE ELIGE UNA CARTA, SE CONSTRUYE LA CUADRA SIGUIENTE (21.3)
+   * -------------------------------------------------------------------------
+   * El único momento de la partida en que el juego está detenido y el jugador
+   * está leyendo. Construir ahí es gratis: no hay simulación que trabar ni
+   * movimiento que entrecortar, y el tirón queda tapado por una pantalla
+   * quieta.
+   *
+   * Y se drena la cola ENTERA, sin el límite de una cuadra por cuadro que
+   * rige mientras se juega (19C.4): ese límite existe para que no se note un
+   * tirón, y acá no hay nada que notar.
+   */
+  if (state.current === State.CARTAS) {
+    const quiero = tramoDeVentana();
+    if (quiero !== ventana.tramo) ventana.irAlTramo(quiero);
+    let tarea;
+    while ((tarea = ventana.siguienteTarea())) {
+      if (tarea.tipo === 'soltar') builder.liberarCuadra(tarea.indice);
+      else builder.construirCuadra(mission001, tarea.indice);
+    }
+  }
+
   // La camara se actualiza siempre: en pausa y en los resultados la escena
   // sigue viva, solo que la simulacion esta congelada.
   camera.update(dt, player.position, input.look, input.hasTouch);
@@ -1293,6 +1338,9 @@ app.on('update', (rawDt) => {
    * Se mira en el telefono, soltando el joystick, que es donde el pulgar
    * tiembla de verdad.
    */
+  // Si esto no es 0, algo apareció encima de Gus y lo tuvo que despegar: el
+  // problema estaría en el orden en que se construye el mundo (21.3).
+  debug.set('despegue', (player.ultimoDespegue ?? 0).toFixed(2));
   debug.set(
     'quieto',
     player.quieto ? 'SI' : `no (${player.tiempoSinEntrada.toFixed(2)} s)`
