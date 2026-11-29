@@ -256,7 +256,18 @@ export const ZOMBIE_STANDARD = {
    * pregunta y no un trámite.
    */
   maxHealth: 100,
-  walkSpeed: 1.3,
+  /**
+   * Caminando, sin haberte visto. **1,1 desde la 19D.2** (D-53).
+   *
+   * Era 1,3. Gus: *"que caminen un poquito más lento"*. Y esta velocidad no
+   * es la que lo persigue: es la que tiene mientras **no sabe que estás**,
+   * así que lo único que decide es cuánto se mueve el fondo de la cuadra.
+   * Más lento se lee mejor desde arriba —un zombi que arrastra los pies es
+   * un zombi que todavía no te vio— y hace que el cambio de marcha al
+   * detectarte se note más, que es la única señal que tiene la cámara
+   * cenital para avisarte (ver `chaseRampUp`).
+   */
+  walkSpeed: 1.1,
   /**
    * La velocidad de persecución: **un poco menos que la tuya** (6,0).
    *
@@ -292,8 +303,31 @@ export const ZOMBIE_STANDARD = {
    * Que se pueda escapar siempre no es un detalle de balance: es lo que
    * hace que la muerte sea culpa del jugador. Si el zombi corriera más que
    * vos, la única respuesta sería pelear, y pelear es pararse.
+   *
+   * -------------------------------------------------------------------------
+   * Y AHORA ES 3,6 (19D.2, D-53). LA SERIE COMPLETA CUENTA ALGO
+   * -------------------------------------------------------------------------
+   * **2,9 → 5,2 → 4,4 → 3,6.** Cuatro valores en tres semanas, y no es que
+   * el número sea difícil de elegir: es que **depende de cuántos hay**, y la
+   * cantidad cambió en el medio dos veces. Con cinco zombis lentos, 5,2 era
+   * necesario para que la calle diera miedo; con dieciséis que se juntan,
+   * 4,4 sigue siendo demasiado. Gus: *"corren muy rápido y se complica
+   * cuando se juntan todos"*.
+   *
+   * Lo interesante es que con el caudal (D-51) **la velocidad importa
+   * menos**: si los zombis entran de a uno, la presión la pone el caudal y
+   * no la velocidad. Entonces la velocidad queda libre para decidir lo único
+   * que de verdad le toca decidir, que es si se puede abrir el hueco en el
+   * que uno frena y dispara (D-28, D-30).
+   *
+   * 2,4 m/s de ventaja abren diez metros en poco más de cuatro segundos, y
+   * matar cuesta 1,6 s: entra una muerte por hueco con margen para girar,
+   * que es exactamente lo que Gus pidió en la 19C.2 y lo que 4,4 daba
+   * justito. **Es el techo de lo lento que puede ser**: con 3,0 la ventaja
+   * sería de 3,0 y el barrio volvería a cruzarse caminando, que es el
+   * problema de 2,9.
    */
-  chaseSpeed: 4.4,
+  chaseSpeed: 3.6,
   /**
    * Cuánto tarda en llegar a esa velocidad desde que te ve.
    *

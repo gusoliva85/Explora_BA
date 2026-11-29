@@ -146,13 +146,47 @@ describe('la promesa del que corre', () => {
      *  - **Muy grande** y el barrio se cruza caminando, que es lo que
      *    pasaba con 2,9.
      *
-     * 1,6 m/s abre diez metros en algo más de seis segundos. Matar a uno
-     * cuesta 1,6 s (D-31), así que entra una muerte por hueco, que es la
-     * unidad de decisión que el juego quiere.
+     * 2,4 m/s —el valor desde la 19D.2— abren diez metros en poco más de
+     * cuatro segundos. Matar a uno cuesta 1,6 s (D-31), así que entra una
+     * muerte por hueco, que es la unidad de decisión que el juego quiere.
+     *
+     * El borde de arriba está cerca: con 3,0 de ventaja el barrio se cruza
+     * caminando otra vez. Lo que permitió bajar la velocidad sin perder
+     * presión es el caudal (D-51): **ahora la presión la pone cada cuánto
+     * entra uno, no lo rápido que corre.**
      */
     const ventaja = PLAYER.speed - ZOMBIE_STANDARD.chaseSpeed;
     expect(ventaja).toBeGreaterThan(1.2);
     expect(ventaja).toBeLessThan(2.5);
+  });
+
+  it('correr dos segundos y medio compra una muerte', () => {
+    /*
+     * La cuenta del bucle entero del juego, en una prueba (19D.2, D-53).
+     *
+     * Para frenar y matar a uno hace falta un hueco que aguante los 1,6 s
+     * que cuesta matarlo (D-31): en ese tiempo el que persigue se come
+     * `chaseSpeed × 1,6` metros. Y abrir ese hueco cuesta
+     * `metros / ventaja` segundos de corrida.
+     *
+     * Si esa corrida fuera más larga que unos pocos segundos, el juego
+     * dejaría de ser *correr, frenar, disparar* y pasaría a ser *correr*.
+     * Con 5,2 eran 5,1 s de corrida por cada muerte, y fue exactamente lo
+     * que Gus describió como que no le daba tiempo.
+     */
+    const segundosPorMuerte =
+      (ZOMBIE_STANDARD.maxHealth / 25) * 0.4; // cuatro tiros a 0,4 s (D-31)
+    const ventaja = PLAYER.speed - ZOMBIE_STANDARD.chaseSpeed;
+    const huecoNecesario =
+      ZOMBIE_STANDARD.chaseSpeed * segundosPorMuerte + ZOMBIE_STANDARD.attackRange;
+    const corridaNecesaria = huecoNecesario / ventaja;
+
+    expect(segundosPorMuerte).toBeCloseTo(1.6, 5);
+    // Tres segundos y medio de corrida como techo: más que eso y el paso de
+    // "frenar" desaparece del bucle.
+    expect(corridaNecesaria).toBeLessThan(3.5);
+    // Y algo tiene que costar: gratis seria pelear parado en cualquier lado.
+    expect(corridaNecesaria).toBeGreaterThan(1);
   });
 });
 
