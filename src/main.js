@@ -499,6 +499,14 @@ const esclusa = new Esclusa(mission001.puertas ?? []);
 const hojasDePuerta = new Map();
 
 /**
+ * Las cajas de colisión que se le quitaron a cada puerta al abrirla.
+ *
+ * Se guardan para poder **reponerlas al sellar** (21.5 bis): la puerta se
+ * cierra a tus espaldas (D-37), y hasta ahora se cerraba sólo a la vista.
+ */
+const cajasDePuerta = new Map();
+
+/**
  * Encuentra las dos hojas de una puerta en el mundo construido.
  *
  * Se buscan **cuando hacen falta** y no al construir, y es a proposito: la
@@ -565,9 +573,59 @@ function abrirPuerta(tramo) {
   }
 
   // Y la caja se va. El `tag` es único por tramo, de ahí que se pueda.
-  for (const caja of collision.boxes.filter((b) => b.tag === puerta.tag)) {
-    collision.remove(caja);
+  // Se guarda para poder reponerla al sellar: ver `cerrarPuerta`.
+  const quitadas = collision.boxes.filter((b) => b.tag === puerta.tag);
+  cajasDePuerta.set(tramo, quitadas);
+  for (const caja of quitadas) collision.remove(caja);
+}
+
+/**
+ * ===========================================================================
+ * SELLAR: la puerta se cierra a tus espaldas, Y AHORA TAMBIEN FRENA (21.5 bis)
+ * ===========================================================================
+ * **Esto faltaba entero.** La esclusa venía emitiendo el evento `sella` desde
+ * la 19A y no lo escuchaba nadie, así que la puerta se mostraba cerrada
+ * —estado SELLADA, hojas en su lugar, chapa y todo— y **se podía atravesar
+ * caminando**, porque su caja de colisión se había ido al abrirla y nunca
+ * volvía.
+ *
+ * Contradice D-37 con todas las letras: *"se cierra a tus espaldas, el
+ * recorrido es de ida"*. Y además era una de las formas de salirse del mapa,
+ * que es otro de los bugs que encontró Gus: volviendo por una puerta sellada
+ * se llega a cuadras que la ventana del mundo ya soltó.
+ *
+ * Lo encontró leyendo el código, no jugando, y vale decir cómo: buscando
+ * `'sella'` en `main.js` para ver qué hacía el juego con el evento. No hacía
+ * nada. Un evento sin oyente es exactamente lo que `NOISE_EMITTED` tiene
+ * anotado como riesgo, y acá se cobró.
+ */
+function cerrarPuerta(tramo) {
+  const puerta = esclusa.puertaDe(tramo);
+  if (!puerta) return;
+
+  // Las hojas vuelven a su lugar: lo que se ve tiene que coincidir con lo
+  // que frena, que es la mitad del criterio de `abrirPuerta`.
+  const hojas = hojasDePuerta.get(tramo);
+  if (hojas) {
+    for (const { entidad, signo, ancho } of hojas) {
+      const p = entidad.getLocalPosition();
+      entidad.setLocalPosition(p.x - signo * ancho, p.y, p.z);
+    }
   }
+
+  /*
+   * Y la caja vuelve. Se reponen **las mismas** que se quitaron, no unas
+   * nuevas: así el sellado no puede inventar una colisión distinta de la que
+   * el jugador ya conocía.
+   *
+   * Si la cuadra se liberó y se reconstruyó en el medio, las cajas nuevas ya
+   * están puestas y las viejas no se reponen: de eso se encarga el `has`.
+   */
+  const guardadas = cajasDePuerta.get(tramo) ?? [];
+  for (const caja of guardadas) {
+    if (!collision.boxes.includes(caja)) collision.add(caja);
+  }
+  cajasDePuerta.delete(tramo);
 }
 
 /**
@@ -763,6 +821,7 @@ function startMission({ fromCheckpoint = false } = {}) {
   blanco.reiniciar();
   esclusa.reiniciar();
   hojasDePuerta.clear();
+  cajasDePuerta.clear();
   input.reset();
 
   // La camara arranca ya puesta en la diagonal de la calle, sin que se vea
@@ -1138,6 +1197,16 @@ function actualizarEsclusa(pos2d) {
        * esto, y la esclusa no se entera de que existen.
        */
       bus.emit(EV.CONTROL_ABIERTO, { control: ev.control, tramo: ev.tramo });
+    } else if (ev.tipo === 'sella') {
+      /*
+       * La puerta se cierra a tus espaldas, y frena (21.5 bis).
+       *
+       * No lleva aviso en pantalla a propósito: se sella a veinte metros, que
+       * es la distancia a la que todavía se ve cerrarse (D-37). Lo que el
+       * jugador tiene que percibir es **el movimiento de la hoja**, no un
+       * cartel que le explique lo que acaba de ver.
+       */
+      cerrarPuerta(ev.tramo);
     }
   }
 
@@ -1438,6 +1507,12 @@ globalThis.game = {
    * `game.saltarAControl(7)`. Ver la función, que explica por qué vive acá.
    */
   saltarAControl,
+  /*
+   * Abrir una puerta a mano, para la prueba de que la sellada frena (21.6).
+   * No la usa el juego: la puerta la abre la esclusa cuando el tramo queda
+   * limpio, y por eso esto no tiene nombre de API sino de prueba.
+   */
+  abrirPuertaDePrueba: abrirPuerta,
   // El motor, para que una prueba pueda hacer cuentas con Vec3 y Mat4 sin
   // tener que importar playcanvas por su cuenta dentro del navegador.
   pc,

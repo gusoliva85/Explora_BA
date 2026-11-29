@@ -8098,6 +8098,68 @@ sensor que le faltaba a este bug para no haber vivido meses.
 
 ---
 
+## 21.5 — Las bocacalles estaban bien. Lo que fallaba era otra cosa, y una prueba mía no probaba nada
+
+**29/11/2026.** Gus: *"hay muchas partes de la calle que están abiertas y me
+puedo ir, se rompe el juego"*. Escribí la prueba primero, como manda la fase:
+empujar a Gus contra las dos bocacalles de cada cuadra, hacia atrás y por las
+cuatro diagonales. **Ciento cinco intentos, ninguna fuga.**
+
+Las vallas estaban bien puestas desde la 18.7. Lo que Gus vivió como "la calle
+está abierta" eran los otros dos bugs del día, y los dos ya estaban
+arreglados cuando esta prueba corrió:
+
+- **el salto de cinco metros** (21.3): el solver lo expulsaba por el eje largo
+  de una manzana y lo podía dejar del otro lado de la vereda;
+- **la puerta sellada que no frenaba** (21.5 bis): se volvía caminando a
+  cuadras que la ventana del mundo ya había soltado, y ahí sí no hay mundo.
+
+**Lo que esto enseña sobre cómo se reportan los bugs:** el jugador describe
+*dónde se rompió*, no *qué se rompió*. "Me puedo ir por la calle" era el
+síntoma de dos causas que no tenían nada que ver con las calles. Si hubiera
+empezado cerrando bocacalles —que era mi plan— habría agregado geometría que no
+hacía falta y los dos bugs reales seguirían ahí.
+
+### La puerta que se cerraba sólo a la vista
+
+Este lo encontré leyendo el código, buscando qué hacía `main.js` con el evento
+`sella` de la esclusa. **No hacía nada.** La esclusa lo venía emitiendo desde
+la 19A y no lo escuchaba nadie.
+
+Así que la puerta se mostraba cerrada —estado SELLADA, hojas en su lugar,
+chapa y todo— y se atravesaba caminando: su caja de colisión se iba al abrirla
+y nunca volvía. Medido con la prueba: **doce metros hacia atrás en tres
+segundos**, del otro lado de una puerta cerrada.
+
+Contradice D-37 con todas las letras: *"se cierra a tus espaldas, el recorrido
+es de ida"*. Y es la misma clase de error que `NOISE_EMITTED` tiene anotada
+como riesgo —un evento sin oyente— sólo que ahí está anotado a propósito y acá
+era un olvido.
+
+### Y lo peor del día: una prueba mía pasaba sin probar nada
+
+La primera versión de `encierro.spec.js` escribía `game.input.move` desde el
+navegador para empujar a Gus. **No lo movía un centímetro**: el juego vuelve a
+leer la entrada al principio de cada cuadro, así que la asignación se pisaba
+antes de usarse.
+
+Las dos pruebas pasaban en verde sin ejercitar nada. Y lo que lo delató fue
+hacer algo que no estaba en el plan: **correrlas sin el arreglo, a ver si
+fallaban.** Pasaron igual.
+
+Eso es exactamente el agujero que la fase 21 vino a tapar, y me lo encontré
+cometiéndolo yo mismo en la tarea donde lo estaba arreglando. La regla
+completa, entonces, no es "cada bug se reproduce con una prueba": es **"y la
+prueba se ve fallar antes de darla por buena"**. Una prueba verde no dice nada
+si nunca estuvo roja.
+
+Ahora se empuja con `keyboard.down`, que entra por el mismo camino que un
+dedo. Y las diagonales están porque el jugador real no tiene teclas sino un
+joystick analógico: el vértice donde el corte se junta con la fachada es la
+forma clásica de colarse entre dos cajas que por separado frenan bien.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |
