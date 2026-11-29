@@ -7824,6 +7824,101 @@ medida, no antes.
 
 ---
 
+## 28/11 — El roadmap estaba roto, y los cuatro bugs que lo probaron
+
+Gus leyó el plan y escribió lo que yo debería haber visto hace tres semanas:
+
+> *"Creo que no está bien hecho el roadmap ni definido. Veo un montón de cosas
+> sueltas, muchas cosas sin hacer. Yo sinceramente no lo entiendo. (…) está muy
+> desacomodado y no sé si está bien o está mal. (…) El roadmap se está
+> reescribiendo una y otra vez y quedó un desastre. (…) Ni siquiera entiendo la
+> prioridad, ni tampoco me preguntaste cómo seguimos. Vos estás haciendo porque
+> sí."*
+
+Y después listó cuatro cosas que encontró en **una sola partida**:
+
+1. llega al portón y **la puerta nunca abre**;
+2. al llegar al control, **Gus salta a otra posición**;
+3. hay **bocacalles abiertas** por donde se sale del mapa y el juego se rompe;
+4. **las balas salen del medio del cuerpo**, no del arma.
+
+### Lo que esas cuatro cosas dicen juntas, y es peor que las cuatro por separado
+
+Había **605 pruebas en verde** y ninguna veía nada de eso.
+
+No es casualidad ni mala suerte: es una consecuencia directa de cómo estaba
+probando. Cada pieza tenía su prueba y era buena —la esclusa cuenta bien, el
+sorteo reparte bien, el trazado se dibuja—, y **ninguna recorría el camino del
+jugador**. La prueba de la esclusa verifica que una máquina de estados abre
+cuando le dicen que quedan cero. Lo que nunca verificó nadie es que **en el
+juego, llegando a la puerta, ese cero ocurra**.
+
+Y no ocurre. Eso es el hallazgo del día.
+
+### El bug de la puerta: dos reglas correctas que juntas trancan la partida
+
+Lo reproduje poniendo a Gus contra la puerta del control 1 y matando todo lo que
+apareciera durante quince segundos. El tramo se quedó con **seis zombis contados
+vivos que no pueden entrar**, y mientras tanto entraron y murieron **tres de la
+cuadra de adelante**, que están del otro lado de una puerta cerrada.
+
+Las dos reglas:
+
+- **La esclusa** (D-37) te pide matar a todos los del tramo, y el tramo es la
+  cuadra que **ya recorriste**: cuando estás en la puerta, está a tus espaldas.
+- **La emboscada** (19C.6) prohíbe que un zombi aparezca a tus espaldas, y la
+  prohibición es correcta: la cámara es cenital y va detrás de Gus, así que lo
+  que queda atrás no está lejos en pantalla, está **fuera** de la pantalla.
+
+Las dos son buenas. Juntas dicen que los que faltan sólo pueden aparecer
+adelante, y adelante es otro tramo. **La puerta espera a gente que el sistema
+tiene prohibido crear.**
+
+Y mi propio cambio de esa misma mañana lo empeoró: el caudal de la 19D.1 es
+**uno solo para todo el mapa**, así que los zombis de la cuadra siguiente —a los
+que el jugador no puede ni llegar— se consumen el turno de entrada de los que
+necesita matar. Una decisión que tomé por una razón buena (que no entren dos
+juntos al cruzar una puerta) tiene una consecuencia que no miré.
+
+### Qué cambió en el plan, y por qué era necesario
+
+El roadmap tenía **146 KB** y mezclaba tres cosas distintas: el plan, el porqué
+de cada decisión y la historia de cómo se llegó ahí. Las fases estaban
+numeradas por el orden en que se me fueron ocurriendo —12R en pausa, 16 a 20
+en medio, 10 y 11 esperando desde el principio— así que para saber qué seguía
+había que leerlo entero y armarse el orden en la cabeza.
+
+Ahora:
+
+- **el 03 son las fases A a G, en el orden en que se hacen**, cada una con una
+  pregunta que contesta y sus tareas;
+- **el 05 es nuevo** y tiene las decisiones completas, D-26 a D-54, con el texto
+  tal cual estaba. No se perdió nada;
+- **lo que se mira más adelante está dicho con esas palabras** —texturas, el
+  Mago, la ampliación, los mini-jefes— porque postergado sin decirlo se lee como
+  olvidado;
+- y hay una sección de **lo que decide Gus**, que es la que faltaba.
+
+**La regla nueva, y es la que más importa de todo esto:** cada bug se reproduce
+con una prueba **antes** de tocar el código, y las pruebas recorren el camino del
+jugador y no sólo las piezas. Cuatro bugs que rompen la partida convivieron con
+605 pruebas verdes: el número de pruebas no es la medida de nada si ninguna
+juega.
+
+### Lo que me corrige a mí, y conviene que quede escrito
+
+Gus tiene razón en algo más incómodo que los bugs: **avancé sin preguntar.**
+Hice la 19B entera, después tres tareas de la 19D, y en ningún momento le
+pregunté si eso era lo que hacía falta. El plan decía que sí, pero el plan lo
+escribí yo y lo fui reescribiendo a medida que avanzaba, así que confirmaba lo
+que ya estaba haciendo. Un plan que se reescribe para acompañar al que lo
+ejecuta no es un plan: es un registro.
+
+Las cuatro prioridades las eligió él, y la primera es la que yo no había puesto
+primero: **que el juego se pueda terminar.**
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |

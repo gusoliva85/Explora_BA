@@ -21,7 +21,10 @@ angosto pero lo esquiva.
 > una esclusa que no abre hasta que no quede un zombi vivo en el tramo.
 > **Todo lo que este archivo describe más abajo es el juego de HOY, y buena
 > parte está por desaparecer.** El plan está en
-> [`documentacion/03_roadmap.md`](documentacion/03_roadmap.md), fases 16 a 20.
+> [`documentacion/03_roadmap.md`](documentacion/03_roadmap.md), fases **A a G**
+> (el plan se reordenó el 28/11: las fases van por el orden en que se hacen, y
+> los porqués se mudaron a
+> [`documentacion/05_decisiones.md`](documentacion/05_decisiones.md)).
 >
 > 📌 **Este archivo va atrás de la poda, y conviene saber cuánto.** Está al
 > día hasta la tarea **19A.10** en lo que toca al arma, al movimiento, a los
@@ -66,10 +69,11 @@ correr (`Shift`), interactuar (`E`), recargar (`R`), curarse (`H`), la
 bazooka (`F`) y cambiar de arma (`Q`). Queda disparar, y eso es el diseño:
 la única decisión del jugador es **dónde pararse y cuánto tiempo**.
 
-**Y cada dos cuadras hay una esclusa.** Una puerta del ejército que **no
-abre hasta que no quede un zombi vivo en el tramo**, y que se cierra a tus
-espaldas: el recorrido es de ida. Son siete en las dieciséis cuadras, y son
-el corazón del juego (D-37).
+**Y cada cuadra hay una esclusa.** Una puerta del ejército que **no abre
+hasta que no quede un zombi vivo en el tramo**, y que se cierra a tus
+espaldas: el recorrido es de ida. Son **quince** en las dieciséis cuadras
+—eran siete, cada dos cuadras, hasta que Gus pidió la cuadra sola el 28/11
+(D-50)— y son el corazón del juego (D-37).
 
 **Y desde la Fase 17 ni siquiera hace falta apretarlo.** Al soltar el
 joystick, Gus frena, encara al zombi más cercano que pueda ver y le dispara
@@ -117,8 +121,9 @@ su cono de visión y su estado.
 documentacion/     el proyecto entero explicado, empezar por acá
   01_documento_inicial.md    visión y alcance
   02_documento_mejorado.md   decisiones técnicas numeradas (D-01…D-21)
-  03_roadmap.md              el plan: qué está hecho, qué falta y qué sigue
-  04_bitacora.md             el detalle y el porqué de cada fase
+  03_roadmap.md              EL PLAN: las fases A a G, en orden, con sus tareas
+  04_bitacora.md             qué pasó haciendo cada tarea: lo que se midió
+  05_decisiones.md           POR QUE el juego es así (D-26…D-54)
   visual/                    la referencia de arte y el prompt maestro
   personajes/                la referencia de Gus
   mockup/                    las tres cámaras que se evaluaron
