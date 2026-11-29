@@ -455,3 +455,105 @@ test.describe('el ruido es la mecanica de la fase', () => {
    * llegue mas lejos que la vista del zombi.
    */
 });
+
+/**
+ * ===========================================================================
+ * EL TIRO SALE DEL ARMA, NO DEL MEDIO DEL CUERPO (21.7)
+ * ===========================================================================
+ * Gus, jugando el 28/11: *"las balas no salen de donde está la pistola, sino
+ * que salen directamente del medio del cuerpo"*.
+ *
+ * Y no hacía falta jugarlo para confirmarlo: el trazado y el fogonazo se
+ * dibujaban desde `player.position`, que es el eje del cuerpo, a 1,20 m de
+ * altura. El arma está en la mano derecha, a unos 35 cm del eje y más
+ * adelante.
+ *
+ * ---------------------------------------------------------------------------
+ * QUE SE PRUEBA, Y QUE NO
+ * ---------------------------------------------------------------------------
+ * Se prueba **de dónde sale lo que se ve**: el origen del trazado tiene que
+ * caer donde está el arma de Gus, no donde está su ombligo.
+ *
+ * Lo que NO se prueba acá, porque está decidido al revés a propósito: el rayo
+ * que hace el daño sigue saliendo del centro del cuerpo. Si saliera del caño,
+ * un zombi pegado al hombro izquierdo podría quedar tapado por el propio
+ * cuerpo de Gus, y el tiro apuntado no falla (D-36). Lo que se ve y lo que
+ * daña no coinciden, y acá conviene que no coincidan.
+ */
+test('el trazado del disparo sale del arma y no del cuerpo', async ({ page }) => {
+  await entrar(page);
+
+  const medicion = await page.evaluate(async () => {
+    const g = globalThis.game;
+
+    // Se espía el efecto en vez de leer el estado: lo que importa es el dato
+    // que llega al dibujo, que es lo que el jugador ve.
+    const original = g.efectos.mostrarDisparo.bind(g.efectos);
+    const vistos = [];
+    g.efectos.mostrarDisparo = (desde, hasta, altura, acerto) => {
+      /*
+       * El arma y el cuerpo se anotan EN EL MISMO INSTANTE del disparo.
+       *
+       * La primera versión leía la posición del ancla al final de la medición,
+       * y fallaba por un motivo que vale anotar: **el brazo se mueve**. La
+       * animación del disparo lo balancea, así que treinta centímetros después
+       * el ancla ya está en otro lado, y la prueba terminaba comparando dos
+       * momentos distintos.
+       */
+      const arma = g.gus.anclaArma.getPosition();
+      const cuerpo = g.player.position;
+      vistos.push({
+        x: desde.x,
+        z: desde.z,
+        altura,
+        arma: { x: arma.x, y: arma.y, z: arma.z },
+        cuerpo: { x: cuerpo.x, z: cuerpo.z }
+      });
+      return original(desde, hasta, altura, acerto);
+    };
+
+    // Un zombi enfrente y quieto: el combate automático hace el resto (D-28).
+    const z = g.zombis.reserva.find((e) => !e.activo);
+    const p = g.player.position;
+    z.activar(p.x, p.z - 12, () => 0.5);
+    z.tramo = 0;
+    g.zombis.enJuego.push(z);
+
+    await new Promise((listo) => {
+      let t = 0;
+      const paso = (dt) => {
+        t += dt;
+        if (vistos.length > 0 || t > 8) {
+          g.app.off('update', paso);
+          listo();
+        }
+      };
+      g.app.on('update', paso);
+    });
+
+    g.efectos.mostrarDisparo = original;
+
+    return { disparos: vistos.length, origen: vistos[0] ?? null };
+  });
+
+  expect(medicion.disparos, 'no disparó: la prueba no midió nada').toBeGreaterThan(0);
+
+  const { origen } = medicion;
+  const { arma, cuerpo } = origen;
+  const alArma = Math.hypot(origen.x - arma.x, origen.z - arma.z);
+  const alCuerpo = Math.hypot(origen.x - cuerpo.x, origen.z - cuerpo.z);
+
+  /*
+   * Diez centímetros: medido en el mismo instante, el origen tiene que ser el
+   * ancla del arma, no una aproximación. Lo que la prueba cuida es **de qué
+   * parte del cuerpo sale el tiro**.
+   */
+  expect(alArma, `el trazado sale a ${alArma.toFixed(2)} m del arma`).toBeLessThan(0.1);
+  expect(
+    alArma,
+    `el trazado sale a ${alArma.toFixed(2)} m del arma y a ${alCuerpo.toFixed(2)} m del cuerpo`
+  ).toBeLessThan(alCuerpo);
+
+  // Y a la altura del arma, no a la del pecho por tabla.
+  expect(Math.abs(origen.altura - arma.y)).toBeLessThan(0.1);
+});

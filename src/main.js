@@ -407,7 +407,33 @@ const arma = new WeaponController({
   alDisparar: ({ desde, hasta, altura, acerto }) => {
     stats.disparos++;
     gus.gesto(Pose.DISPARAR);
-    efectos.mostrarDisparo(desde, hasta, altura, acerto);
+
+    /*
+     * ===========================================================================
+     * EL TIRO SALE DEL ARMA, NO DEL OMBLIGO (21.7)
+     * ===========================================================================
+     * Gus, jugando: *"las balas no salen de donde está la pistola, sino que
+     * salen directamente del medio del cuerpo"*. Y era literal: esto dibujaba
+     * el trazado y el fogonazo desde `desde`, que es la posición del jugador —
+     * el eje del cuerpo— a la altura de tabla del arma.
+     *
+     * El ancla del arma ya existe desde la 12.12, está en la mano derecha y se
+     * mueve con la animación del brazo. Lo único que faltaba era usarla.
+     *
+     * ---------------------------------------------------------------------------
+     * Y EL RAYO QUE HACE EL DAÑO SIGUE SALIENDO DEL CENTRO. ESTA DECIDIDO
+     * ---------------------------------------------------------------------------
+     * No es un descuido que queden distintos. Si el rayo saliera del caño, un
+     * zombi pegado al hombro izquierdo podría quedar **tapado por el propio
+     * cuerpo de Gus**, y el tiro apuntado no falla (D-36): es la promesa del
+     * juego y no puede depender de dónde quedó la mano en la animación.
+     *
+     * Así que lo que se ve sale del arma y lo que daña sale del centro. La
+     * diferencia es de treinta y cinco centímetros y nadie la va a notar; lo
+     * que sí se notaba era una bala saliendo de la panza.
+     */
+    const boca = gus.anclaArma.getPosition();
+    efectos.mostrarDisparo({ x: boca.x, z: boca.z }, hasta, boca.y, acerto);
     /*
      * Retroceso de camara, mas corto y mas seco que el del cuerpo a
      * cuerpo. Un sacudon largo en un arma que dispara dos veces por

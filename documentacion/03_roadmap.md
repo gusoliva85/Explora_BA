@@ -56,7 +56,7 @@ Ir de Av. Independencia 3250 a Billinghurst 250 sin que nada se trabe.
 - [ ] **21.5 Las bocacalles abiertas:** cerrar las 17 esquinas y poner un límite duro detrás, que se vea (tapia o escombro, nunca pared invisible)
 - [ ] **21.5 bis La puerta sellada no frena.** Encontrado leyendo el código el 29/11: al abrirse, la puerta quita su caja de colisión; al **sellarse** nadie la repone, así que se puede volver por una puerta que el juego muestra cerrada. Contradice D-37 —el recorrido es de ida— y además es una de las formas de salirse del mapa
 - [ ] **21.6 Prueba: no hay forma de salirse** del recorrido
-- [ ] **21.7 Las balas salen del cuerpo.** Que el trazado y el fogonazo salgan del arma. El rayo del daño sigue saliendo del centro, a propósito (D-36)
+- [x] **21.7 Las balas salen del cuerpo** ✅ *29/11* El trazado y el fogonazo salen del **ancla del arma**, que existe desde la 12.12, está en la mano derecha y se mueve con la animación: lo único que faltaba era usarla. **El rayo que hace el daño sigue saliendo del centro del cuerpo, y está decidido**: si saliera del caño, un zombi pegado al hombro izquierdo podría quedar tapado por el propio cuerpo de Gus, y el tiro apuntado no falla (D-36). La prueba mide el origen **en el mismo instante del disparo**, porque el brazo se mueve y comparar dos momentos distintos daba 49 cm de error
 - [ ] **21.8 Prueba: una partida entera**, los 1.600 m, de punta a punta
 - [ ] **21.9 Gus lo juega en el teléfono** y no encuentra nada que lo trabe
 
