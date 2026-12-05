@@ -1366,7 +1366,16 @@ app.on('update', (rawDt) => {
      */
     gus.update(dt, {
       velocidad: player.velocidadActual,
-      vivo: player.health > 0
+      vivo: player.health > 0,
+      /*
+       * Apuntar es tener blanco (22.4). Lo mismo que hace que el arma
+       * dispare sola, dicho una vez: si hay blanco, el arma esta arriba.
+       *
+       * Sin esto, entre tiro y tiro —cadencia 0,4 s contra un gesto de
+       * 0,3— Gus bajaba los brazos durante una decima y los volvia a
+       * subir. Se leia como un tic, no como apuntar.
+       */
+      apuntando: !!blanco.actual
     });
 
     const p = player.position;

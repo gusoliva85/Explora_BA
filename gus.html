@@ -68,12 +68,28 @@
     import { Pose } from './src/characters/pose.js';
     import { UNITS } from './src/config/balance.js';
 
-    /** Las cuatro vistas: nombre, ángulo horizontal, inclinación, pose. */
+    /**
+     * Las vistas: nombre, ángulo horizontal, inclinación, pose.
+     *
+     * Las tres primeras son el modelo (22.3). Las tres últimas son las
+     * animaciones (22.4), **vistas desde la cámara del juego**, que es
+     * donde hay que juzgarlas: una pose puede ser perfecta de perfil y no
+     * leerse desde 48 grados, que es el único ángulo que el jugador tiene.
+     */
     const VISTAS = [
       ['Frente', 180, 8, Pose.QUIETO],
       ['Perfil', 90, 8, Pose.QUIETO],
       ['Espalda', 0, 8, Pose.QUIETO],
-      ['La cámara del juego', 200, 48, Pose.CORRER]
+      /*
+       * Giro 20 y no 200: la cámara del juego va DETRAS del jugador, y el
+       * frente del modelo es -Z. Puesta en 200 quedaba enfrente, que es el
+       * único ángulo desde el que el jugador nunca ve a Gus — y encima
+       * escorza los brazos justo cuando apuntan, así que una pose correcta
+       * parecía estar mal.
+       */
+      ['Corriendo · cámara del juego', 20, 48, Pose.CORRER],
+      ['Apuntando · cámara del juego', 20, 48, Pose.APUNTAR],
+      ['Muerto · cámara del juego', 20, 48, Pose.MUERTO]
     ];
 
     const grilla = document.getElementById('grilla');
@@ -148,8 +164,20 @@
       d.textContent = `${gus.altura.toFixed(2)} m · suela ${gus.alturaDeLaSuela.toFixed(3)}`;
 
       app.on('update', (dt) => {
-        gus.update(dt, { velocidad: pose === Pose.CORRER ? 6 : 0, vivo: true });
+        gus.update(dt, {
+          velocidad: pose === Pose.CORRER ? 6 : 0,
+          vivo: pose !== Pose.MUERTO,
+          apuntando: pose === Pose.APUNTAR
+        });
       });
+
+      /*
+       * El modelo queda a mano para poder MEDIRLO desde la consola o desde
+       * una prueba: `__gus[0].manoD.getPosition()`. Es lo que resolvió el
+       * signo del cruce de brazos de la 22.4 —la posición de la mano se
+       * mide, no se deduce— y es de esta página, no del juego.
+       */
+      (globalThis.__gus ||= []).push(gus);
 
       const ctx = chica.getContext('2d');
       const dibujar = () => {

@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { ACABADO } from '../world/palette.js';
 import { ESCALA } from '../art/styleGuide.js';
-import { Animador, Pose } from './pose.js';
+import { Animador, Pose, estadoDeGus } from './pose.js';
 import { GUS } from '../visual/paleta.js';
 
 /**
@@ -549,17 +549,18 @@ export class Gus {
    * @param {number} dt
    * @param {object} situacion
    * @param {number} situacion.velocidad m/s
-
    * @param {boolean} situacion.vivo
+   * @param {boolean} [situacion.apuntando] si hay un zombi tomado de blanco
+   *
+   * La animacion es una LECTURA del estado del juego, no una copia: no hay
+   * una maquina de estados propia que haya que mantener sincronizada. Que
+   * animacion le toca lo decide `estadoDeGus`, que vive en `pose.js`
+   * porque ahi se puede probar sin levantar un navegador.
    */
   update(dt, situacion) {
-    const { velocidad = 0, vivo = true } = situacion;
+    const { velocidad = 0, vivo = true, apuntando = false } = situacion;
 
-    if (!vivo) this.animador.pedir(Pose.MUERTO);
-    // Moverse es correr: no hay segunda marcha que elegir (D-30).
-    else if (velocidad > 0.35) this.animador.pedir(Pose.CORRER);
-    else this.animador.pedir(Pose.QUIETO);
-
+    this.animador.pedir(estadoDeGus({ velocidad, vivo, apuntando }));
     this.animador.update(dt, velocidad);
     this.aplicar(this.animador.pose());
   }
@@ -577,10 +578,23 @@ export class Gus {
     this.torso.setLocalEulerAngles(p.torso, p.torsoGiro, 0);
     this.cabeza.setLocalEulerAngles(p.cabeza, p.cabezaGiro, 0);
 
-    // Tres grados de apertura, no seis: lo justo para que los brazos no
-    // queden paralelos como palos, sin que se despeguen del torso.
-    this.brazoI.setLocalEulerAngles(p.brazoI, 0, -3);
-    this.brazoD.setLocalEulerAngles(p.brazoD, 0, 3);
+    /*
+     * Tres grados de apertura, no seis: lo justo para que los brazos no
+     * queden paralelos como palos, sin que se despeguen del torso. Encima
+     * de eso va `cruza`, que lleva la mano hacia el eje del cuerpo (22.4):
+     * es lo que hace que apuntar se vea como un arma tomada con las dos
+     * manos y no como dos brazos estirados en paralelo.
+     *
+     * **El signo se midio, no se dedujo**, y la primera version estaba al
+     * reves: un miembro que cuelga hacia -Y, rotado en Z por t, se va a
+     * `x' = L·sen t`. El brazo izquierdo vive en -X, asi que para traerlo
+     * al centro hace falta t POSITIVO, y el derecho al reves. Puesto mal,
+     * apuntar abria los brazos en cruz en vez de juntarlos sobre el arma.
+     * Es el mismo error de signo que en la 12.B dejo a Gus disparando
+     * hacia atras media fase, y por eso queda la cuenta escrita.
+     */
+    this.brazoI.setLocalEulerAngles(p.brazoI, 0, -3 + p.cruzaI);
+    this.brazoD.setLocalEulerAngles(p.brazoD, 0, 3 - p.cruzaD);
     this.codoI.setLocalEulerAngles(-p.codoI, 0, 0);
     this.codoD.setLocalEulerAngles(-p.codoD, 0, 0);
 

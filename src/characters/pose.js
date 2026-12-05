@@ -35,6 +35,16 @@
 /** Los estados que puede tener un personaje. */
 export const Pose = {
   QUIETO: 'quieto',
+  /**
+   * Quieto CON un zombi enfrente: el arma arriba, esperando el tiro.
+   *
+   * Se agrega en la 22.4 y llega tarde a proposito: hasta la Fase 17 esta
+   * situacion no existia como estado del juego. Se apuntaba con el pulgar
+   * y se disparaba con un boton, asi que "parado" era siempre lo mismo.
+   * Con el combate automatico (D-28) frenar ES apuntar, y eso necesita
+   * una pose propia.
+   */
+  APUNTAR: 'apuntar',
   CORRER: 'correr',
   DISPARAR: 'disparar',
   GOLPEADO: 'golpeado',
@@ -109,6 +119,18 @@ export function poseNeutral() {
     /** Codos: siempre doblan en el mismo sentido. */
     codoI: 0,
     codoD: 0,
+    /**
+     * Cuanto cruza cada brazo hacia el centro del cuerpo, en grados.
+     *
+     * Positivo lleva la mano HACIA el eje; cero es la apertura de siempre.
+     * Se agrega en la 22.4 porque sin esto no se puede sostener un arma con
+     * las dos manos: la izquierda quedaba estirada al frente pero separada
+     * del cuerpo, y lo que se leia no era apuntar sino el gesto de un zombi
+     * con los brazos por delante — que es justo de quien hay que
+     * distinguirse.
+     */
+    cruzaI: 0,
+    cruzaD: 0,
     piernaI: 0,
     piernaD: 0,
     rodillaI: 0,
@@ -223,6 +245,43 @@ export function poseDe(estado, fase) {
         inclinacion: 13
       });
 
+    case Pose.APUNTAR: {
+      /*
+       * El arma arriba, tomada con las dos manos, y el cuerpo apenas
+       * girado para darle el hombro al blanco.
+       *
+       * Los numeros son **los mismos de `DISPARAR` ya estabilizado**, y eso
+       * no es pereza: es la condicion de que las dos sean una sola
+       * animacion. Si el brazo de apuntar estuviera en otro angulo, cada
+       * tiro empezaria con un manotazo de recolocacion. Lo unico que hace
+       * `DISPARAR` es el culatazo encima de esta postura.
+       *
+       * Y respira **menos** que `QUIETO`: medio grado contra tres. El que
+       * apunta sostiene el arma; el que espera se balancea.
+       */
+      const p = poseNeutral();
+      const r = Math.sin(f * Math.PI * 2);
+      p.brazoD = 88 + r * 0.9;
+      p.codoD = 10;
+      p.brazoI = 62 + r * 0.7;
+      p.codoI = 38;
+      /*
+       * La izquierda cruza al centro y toma el arma; la derecha se cierra
+       * un poco contra el cuerpo, que es como se estabiliza un tiro.
+       */
+      p.cruzaI = 19;
+      p.cruzaD = 4;
+      p.torsoGiro = -12;
+      p.torso = 5 + r * 0.6;
+      p.cadera = r * 0.006;
+      /*
+       * La cabeza NO se balancea, y es la diferencia con quieto: mira al
+       * blanco. Un personaje que apunta y mueve la cabeza se lee como
+       * alguien distraido con un arma en la mano.
+       */
+      return p;
+    }
+
     case Pose.DISPARAR: {
       // Brazo extendido al frente y un retroceso corto hacia atrás.
       const p = poseNeutral();
@@ -318,6 +377,9 @@ export function velocidadDeCiclo(estado, velocidad = 0) {
       return Math.max(0.3, velocidad / 1.7);
     case Pose.QUIETO:
       return 0.35;
+    case Pose.APUNTAR:
+      // Mas lento que quieto: es una respiracion contenida, no un balanceo.
+      return 0.22;
     default:
       return 1;
   }
@@ -336,6 +398,42 @@ export const GESTOS = {
 
 export function esGesto(estado) {
   return Object.prototype.hasOwnProperty.call(GESTOS, estado);
+}
+
+/**
+ * A partir de que velocidad se considera que Gus corre, en m/s.
+ *
+ * Esta acá y no suelto dentro de `Gus.update` porque es el numero que
+ * decide si al soltar el joystick Gus llega a levantar el arma o sigue
+ * "corriendo" durante el frenado por inercia. Con 34 m/s² de frenado,
+ * bajar de 6 a 0,35 son unas dieciseis centesimas.
+ */
+export const VELOCIDAD_DE_CORRER = 0.35;
+
+/**
+ * Que animacion le toca a Gus, dada la situacion del cuadro.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE ES UNA FUNCION Y NO TRES `if` DENTRO DE `Gus.update`
+ * ---------------------------------------------------------------------------
+ * Ahi estaba, y ahi no se podia probar: `gus.js` construye entidades de
+ * PlayCanvas, asi que para ejercitar tres comparaciones habia que levantar
+ * un navegador. Son cuatro numeros y un nombre; vive aca, con las poses.
+ *
+ * El orden de las tres preguntas ES la regla del juego, en este orden:
+ *
+ *   1. **Muerto gana sobre todo.** No hay nada que un muerto pueda hacer.
+ *   2. **Moverse gana sobre apuntar**, porque moverse corta el combate
+ *      (D-28). Si fuera al reves, Gus saldria corriendo con el arma
+ *      levantada y la animacion estaria contando una regla falsa.
+ *   3. **Quieto con blanco es apuntar**; quieto sin blanco, quieto.
+ *
+ * @param {{velocidad?:number, vivo?:boolean, apuntando?:boolean}} situacion
+ */
+export function estadoDeGus({ velocidad = 0, vivo = true, apuntando = false } = {}) {
+  if (!vivo) return Pose.MUERTO;
+  if (velocidad > VELOCIDAD_DE_CORRER) return Pose.CORRER;
+  return apuntando ? Pose.APUNTAR : Pose.QUIETO;
 }
 
 /**

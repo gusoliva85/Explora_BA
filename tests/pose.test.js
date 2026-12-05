@@ -10,7 +10,8 @@ import {
   esGesto,
   GESTOS,
   MEZCLA,
-  Animador
+  Animador,
+  estadoDeGus
 } from '../src/characters/pose.js';
 
 /**
@@ -172,6 +173,15 @@ describe('los pasos no patinan', () => {
   it('nunca se queda en cero, aunque la velocidad sea cero', () => {
     // Un ciclo detenido en mitad del paso deja la pierna clavada en el aire.
     expect(velocidadDeCiclo(Pose.CORRER, 0)).toBeGreaterThan(0);
+  });
+
+  it('los brazos solo cruzan cuando hay algo que sostener', () => {
+    // En todo lo demás, cero: la apertura de siempre la pone el modelo.
+    for (const estado of [Pose.QUIETO, Pose.CORRER, Pose.MUERTO, Pose.GOLPEADO]) {
+      const p = poseDe(estado, 0.4);
+      expect(p.cruzaI, estado).toBe(0);
+      expect(p.cruzaD, estado).toBe(0);
+    }
   });
 
   it('quieto tiene su propio ritmo, lento', () => {
@@ -393,5 +403,143 @@ describe('el animador', () => {
     for (const ciclo of [Pose.QUIETO, Pose.CORRER, Pose.MUERTO]) {
       expect(esGesto(ciclo), ciclo).toBe(false);
     }
+  });
+});
+
+/**
+ * ===========================================================================
+ * LAS CUATRO ANIMACIONES DE GUS — TAREA 22.4
+ * ===========================================================================
+ * La tarea pedía cuatro: **quieto apuntando, correr, disparar y morir.**
+ * Tres estaban y tienen sus pruebas más arriba. La que faltaba es la
+ * primera, y no faltaba por olvido: faltaba porque hasta la Fase 17 no
+ * existía la situación. Antes se apuntaba con el pulgar y se disparaba con
+ * un botón; ahora Gus **frena, encara y dispara solo** (D-28), así que
+ * «parado con un zombi enfrente» pasó a ser un estado del juego con nombre
+ * propio, y no tenía pose.
+ *
+ * Lo que se veía sin ella, y es un defecto medible: la cadencia del arma es
+ * de 0,4 s y el gesto de disparar dura 0,3 s, así que entre tiro y tiro
+ * Gus **bajaba los brazos durante una décima** y los volvía a subir. No se
+ * lee como apuntar: se lee como un tic.
+ */
+describe('quieto apuntando (22.4)', () => {
+  it('existe, y es un estado más del repertorio', () => {
+    expect(Pose.APUNTAR).toBeTruthy();
+    expect(Object.values(Pose)).toContain(Pose.APUNTAR);
+  });
+
+  it('el arma va AL FRENTE, no colgando', () => {
+    /*
+     * El mismo control que tiene `DISPARAR`, y por el mismo motivo: el
+     * signo de los brazos estuvo al revés una fase entera y Gus apuntaba
+     * hacia atrás. Nadie razona el signo de memoria: se mide.
+     */
+    const p = poseDe(Pose.APUNTAR, 0.25);
+    const d = direccionDelMiembro(p.brazoD);
+    expect(d.z, `z=${d.z.toFixed(3)}`).toBeLessThan(-0.9);
+    expect(apuntaAdelante(p.brazoD)).toBe(true);
+  });
+
+  it('la mano izquierda acompaña: es un arma tomada con las dos manos', () => {
+    const p = poseDe(Pose.APUNTAR, 0.25);
+    expect(apuntaAdelante(p.brazoI)).toBe(true);
+    // Y dobla más que la derecha, porque cruza el cuerpo para sostener.
+    expect(p.codoI).toBeGreaterThan(p.codoD);
+    /*
+     * Y cruza de verdad hacia el eje. Sin esto la izquierda queda estirada
+     * al frente pero separada del cuerpo, y eso no se lee como apuntar: se
+     * lee como un zombi con los brazos por delante.
+     */
+    expect(p.cruzaI).toBeGreaterThan(12);
+    expect(p.cruzaI).toBeGreaterThan(p.cruzaD);
+  });
+
+  it('NO es la pose de quieto: se distingue de un vistazo', () => {
+    const apuntando = poseDe(Pose.APUNTAR, 0.25);
+    const parado = poseDe(Pose.QUIETO, 0.25);
+    expect(Math.abs(apuntando.brazoD - parado.brazoD)).toBeGreaterThan(60);
+  });
+
+  it('el tiro sale de donde el arma YA estaba', () => {
+    /*
+     * Es la condición que hace que las dos poses sean una sola animación y
+     * no dos. Si el brazo de apuntar y el de disparar estuvieran en
+     * ángulos distintos, cada tiro empezaría con un manotazo de
+     * recolocación, que es exactamente el tic que esta tarea vino a sacar.
+     *
+     * Se compara contra el final de disparar, que es el arma ya
+     * estabilizada después del culatazo. **0,99 y no 1**: `poseDe` toma el
+     * resto de la fase para que los ciclos cierren, así que un 1 entero
+     * vuelve al principio del gesto, que es justo el culatazo.
+     */
+    const apuntando = poseDe(Pose.APUNTAR, 0.25);
+    const disparando = poseDe(Pose.DISPARAR, 0.99);
+    expect(Math.abs(apuntando.brazoD - disparando.brazoD)).toBeLessThan(6);
+    expect(Math.abs(apuntando.torsoGiro - disparando.torsoGiro)).toBeLessThan(6);
+  });
+
+  it('respira, pero menos que estando relajado', () => {
+    const muestras = [0, 0.25, 0.5, 0.75].map((f) => poseDe(Pose.APUNTAR, f));
+    const brazos = muestras.map((p) => p.brazoD);
+    const recorrido = Math.max(...brazos) - Math.min(...brazos);
+    // Se mueve: un personaje congelado se lee como un error del juego.
+    expect(recorrido).toBeGreaterThan(0.3);
+    // Pero poco: el que apunta sostiene el arma, no se balancea.
+    expect(recorrido).toBeLessThan(5);
+  });
+
+  it('es un ciclo, no un gesto: dura lo que dure la situacion', () => {
+    expect(esGesto(Pose.APUNTAR)).toBe(false);
+    expect(velocidadDeCiclo(Pose.APUNTAR, 0)).toBeGreaterThan(0);
+  });
+
+  it('despues del tiro vuelve a apuntar, no a los brazos colgando', () => {
+    /*
+     * Es la prueba del defecto, escrita como corresponde: sin la pose de
+     * apuntar, el animador volvía a QUIETO al terminar cada culatazo.
+     */
+    const a = new Animador(Pose.APUNTAR);
+    a.pedir(Pose.DISPARAR);
+    for (let i = 0; i < 40; i++) {
+      a.pedir(Pose.APUNTAR); // el juego lo pide en cada cuadro
+      a.update(0.016);
+    }
+    expect(a.estado).toBe(Pose.APUNTAR);
+  });
+});
+
+/**
+ * ===========================================================================
+ * QUE ANIMACION LE TOCA — TAREA 22.4
+ * ===========================================================================
+ * La decisión vivía dentro de `Gus.update()`, que no se puede probar sin
+ * navegador porque construye entidades. Es una función de cuatro números a
+ * un nombre: sale a `pose.js`, donde se puede probar.
+ */
+describe('que animacion le toca a Gus (22.4)', () => {
+  it('muerto gana sobre todo lo demas', () => {
+    expect(estadoDeGus({ velocidad: 9, vivo: false, apuntando: true })).toBe(Pose.MUERTO);
+  });
+
+  it('moverse gana sobre apuntar: moverse corta el combate (D-28)', () => {
+    expect(estadoDeGus({ velocidad: 6, vivo: true, apuntando: true })).toBe(Pose.CORRER);
+  });
+
+  it('quieto con blanco es apuntar', () => {
+    expect(estadoDeGus({ velocidad: 0, vivo: true, apuntando: true })).toBe(Pose.APUNTAR);
+  });
+
+  it('quieto sin blanco es quieto', () => {
+    expect(estadoDeGus({ velocidad: 0, vivo: true, apuntando: false })).toBe(Pose.QUIETO);
+  });
+
+  it('el frenado por inercia NO cuenta como correr', () => {
+    /*
+     * El umbral es el mismo que usaba `Gus.update`: 0,35 m/s. Está acá
+     * para que se vea, porque es el que decide si al soltar el joystick
+     * Gus llega a apuntar o sigue "corriendo" medio segundo más.
+     */
+    expect(estadoDeGus({ velocidad: 0.2, vivo: true, apuntando: true })).toBe(Pose.APUNTAR);
   });
 });

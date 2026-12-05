@@ -8278,6 +8278,111 @@ CC0.
 
 ---
 
+## 22.4 — La animación que faltaba era la del juego nuevo
+
+**4/12/2026.** La tarea pedía cuatro animaciones: quieto apuntando, correr,
+disparar y morir. Tres estaban desde la fase 12.B, con sus pruebas. La que
+faltaba era la primera, y **no faltaba por olvido**: faltaba porque hasta la
+Fase 17 esa situación no existía en el juego.
+
+Antes se apuntaba con el pulgar y se disparaba con un botón, así que «parado»
+era siempre lo mismo: brazos colgando. Con el combate automático (D-28)
+**frenar es apuntar**, y eso es un estado del juego con nombre propio que se
+había quedado sin pose.
+
+### El defecto, en números
+
+La cadencia del arma es de 0,4 s y el gesto de disparar dura 0,3. Entre tiro
+y tiro quedaba **una décima de brazos colgando**, y el animador los bajaba y
+los volvía a subir en cada ciclo. No se lee como apuntar: se lee como un tic.
+
+Es el tipo de defecto que nadie reporta porque nadie sabe nombrarlo. Lo que se
+ve es «algo raro hace Gus cuando dispara».
+
+### Apuntar y disparar son una sola animación, y hay una prueba que lo obliga
+
+Los ángulos de `APUNTAR` son **los mismos de `DISPARAR` ya estabilizado**, y
+eso no es pereza: es la condición de que las dos sean una animación y no dos.
+Si el brazo de apuntar estuviera en otro ángulo, cada tiro empezaría con un
+manotazo de recolocación — el mismo tic, movido de lugar. Lo único que hace
+`DISPARAR` es poner el culatazo encima de esta postura.
+
+La prueba lo fija: menos de 6° entre las dos, en el brazo y en el giro del
+torso. Y la escribí con un error que vale anotar: comparaba contra
+`poseDe(DISPARAR, 1)`, y `poseDe` toma el **resto** de la fase para que los
+ciclos cierren, así que un 1 entero vuelve al principio del gesto, que es
+justo el culatazo. Daba 16,9° de diferencia y la prueba tenía razón en
+quejarse de algo que no era el código.
+
+### El cruce de brazo, y el signo que se midió
+
+La primera versión tenía el arma «apuntando» pero con los dos brazos
+**estirados en paralelo**, separados del cuerpo. Eso no se lee como apuntar:
+se lee como un zombi con los brazos por delante, que es justo de quien hay que
+distinguirse.
+
+Así que las poses ganaron una articulación, `cruza`: cuánto lleva cada brazo
+hacia el eje del cuerpo. Y el signo **se midió, no se dedujo**, porque en este
+proyecto deducir signos de rotación ya salió caro una vez —la 12.B dejó a Gus
+disparando hacia atrás media fase—. La medición, con la mano izquierda:
+
+| `cruzaI` | x de la mano |
+|---|---|
+| −25 | −0,381 |
+| 0 | −0,216 |
+| +25 | **−0,046** |
+
+Positivo la trae al centro. Y la pose terminada, medida en el navegador:
+
+> **mano derecha** (0,30 · 1,44 · −0,48) — a la altura exacta del hombro y 48
+> cm adelante.
+> **mano izquierda** (−0,01 · 1,10 · −0,38) — cruzada al eje del cuerpo y más
+> abajo, que es donde va la mano que sostiene.
+
+### Qué animación le toca salió de donde no se podía probar
+
+La decisión vivía dentro de `Gus.update()`, que construye entidades de
+PlayCanvas: para ejercitar tres comparaciones había que levantar un navegador.
+Son cuatro números y un nombre, así que ahora es `estadoDeGus()` en `pose.js`.
+
+Y el orden de las preguntas **es una regla del juego**, no una conveniencia:
+
+1. **Muerto gana sobre todo.** No hay nada que un muerto pueda hacer.
+2. **Moverse gana sobre apuntar**, porque moverse corta el combate (D-28). Si
+   fuera al revés, Gus saldría corriendo con el arma levantada y la animación
+   estaría contando una regla que el juego no tiene.
+3. Quieto con blanco es apuntar; quieto sin blanco, quieto.
+
+### La prueba de navegador, y verla fallar
+
+`tests/apuntar.spec.js` para a Gus a diez metros de un zombi al que le sube el
+techo de vida para que no se muera, y mide **el ángulo real del brazo derecho
+cuadro a cuadro**. Con el arreglo no baja de 60°. Sin el arreglo falla con
+«el brazo bajó hasta −4,9°», que es exactamente el brazo colgando.
+
+Dos cosas que costaron un intento cada una:
+
+- **Teletransportar al jugador en cada cuadro** para mantenerlo quieto hacía
+  justo lo contrario: el combate exige `player.quieto`, y mover al jugador a
+  mano nunca lo dejaba estarlo. Cero muestras, y la prueba se quejaba de la
+  prueba.
+- **El cuadro en que Gus levanta el arma** se descarta, y es el único: viene
+  de la pose de brazos colgando, así que durante la mezcla el brazo pasa por
+  todos los ángulos del medio. Eso tiene que pasar —estaba parado y ahora
+  apunta—; lo que la prueba mide es lo de después.
+
+### Y la lámina estaba mirando desde donde el jugador nunca mira
+
+Las tres vistas de animación de `/gus.html` salieron primero con la cámara a
+200°, que es **enfrente**. Desde ahí los brazos extendidos se escorzan justo
+cuando apuntan, y una pose correcta parecía estar mal: estuve a punto de
+«arreglar» un ángulo que no tenía nada. La cámara del juego va **detrás** del
+jugador y el frente del modelo es −Z, así que la vista correcta es 20°, no
+200. Queda anotado porque es la clase de error que hace perder una tarde
+corrigiendo lo que estaba bien.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |
