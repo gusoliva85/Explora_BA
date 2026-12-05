@@ -33,7 +33,13 @@ export default defineConfig({
          * Se va cuando elija: con el arma decidida, las otras diez salen de
          * `public/modelos/armas/` y esta página deja de tener para qué.
          */
-        armas: 'armas.html'
+        armas: 'armas.html',
+        /*
+         * La lámina de Gus (22.3). Mismo motivo que las dos de arriba: lo
+         * visual se mira primero fuera del juego, y se mira **desde el
+         * teléfono**, que es donde Gus mide cuarenta y tres píxeles.
+         */
+        gus: 'gus.html'
       }
     }
   },

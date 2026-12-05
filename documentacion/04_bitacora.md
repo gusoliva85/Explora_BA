@@ -8160,6 +8160,124 @@ forma clásica de colarse entre dos cajas que por separado frenan bien.
 
 ---
 
+## 22.3 — Gus contra la foto, y la medición que el modelo nunca usó
+
+**4/12/2026.** La tarea decía «Gus, contra la foto de `personajes/Gus.jpeg`:
+campera de cuero negro», y antes de tocar nada saqué la captura del juego y la
+amplié. Gus es **un borrón negro** en el asfalto: no se distingue la cabeza de
+los hombros, ni dónde termina la campera y empiezan las piernas. Lo único que
+lo ubica en la pantalla es el anillo ámbar del piso.
+
+Fui a buscar por qué, y lo que encontré no fue un problema de arte.
+
+### Las dos mitades estaban bien y no se tocaban
+
+La tarea **12R.0** midió a Gus contra sus dos referencias —el superviviente del
+panel y la foto— y dejó cada color en `src/visual/paleta.js`, con el píxel del
+que salió anotado al lado: `cuero`, `cuero_luz`, `remera`, `jean`, `pelo`,
+`calzado`, `suela`, `cinturon`, `reloj`. El banco visual los muestra pegados a
+su píxel y la costura no se ve.
+
+**Y `src/characters/gus.js` no los usó nunca.** Seguía con siete colores
+elegidos a ojo en la fase 12.B, de cuando todavía no había medición, todos más
+oscuros. Nadie los volvió a tocar porque nada fallaba: el banco mostraba los
+colores buenos, el juego dibujaba los otros, y las dos cosas funcionaban.
+
+Lo que eso daba, en luminancia percibida:
+
+| Corte de la figura | Antes | Ahora |
+|---|---|---|
+| Campera contra jean — dónde termina el abrigo | 0,131 | **0,230** |
+| Campera contra remera — la V del pecho | 0,035 | **0,508** |
+| Campera contra pelo — dónde termina el cuerpo | 0,013 | **0,074** |
+
+Esos 0,035 y esos 0,013 son el borrón. No hay detalle que agregar que arregle
+eso: a cuarenta píxeles de alto lo único que llega es **dónde cambia el
+valor**, y no cambiaba en ningún lado.
+
+**La lección, y es sobre proyectos, no sobre color:** el error más caro de esta
+tarea no fue una línea mal escrita, fue una medición que quedó guardada donde
+nadie la consumía. Un número medido que no está cableado a lo que se dibuja no
+es una medición: es una nota.
+
+### Las pruebas se vieron fallar, que es la regla de la fase 21
+
+Seis, antes de tocar `gus.js`: que cada color del modelo **sea** el medido, y
+que existan los cuatro cortes de valor que hacen legible la figura. Las seis en
+rojo. Es la regla que la 21.6 dejó escrita con sangre —*una prueba verde no
+dice nada si nunca estuvo roja*— y vale igual para lo visual, con la diferencia
+de que acá la prueba no reemplaza mirar: la prueba fija el piso, el ojo decide.
+
+### El cuero salía marrón, y el motivo vale anotarlo
+
+Primera versión con los colores medidos: Gus pasó de borrón negro a **campera
+marrón claro**. El culpable fueron `cuero_luz` y `pelo_luz`, que son píxeles
+del **lado iluminado** de la referencia: albedo **por** luz, no albedo. Puestos
+como albedo en las solapas, el cuello y las puntas del pelo —superficies que
+además miran al sol— la luz se aplica dos veces, y el resultado no se ve «más
+brillante»: se ve **de otro material**.
+
+Ahora entran a mitad de camino entre el color base y su muestra iluminada. Se
+conserva el corte de valor, que es para lo que están, y la campera vuelve a ser
+de cuero negro. Hay una prueba que lo fija por arriba *y* por abajo: la solapa
+tiene que separarse del cuero más de 0,02 **y menos de 0,05**, que es el rango
+donde es un filo de luz y no otro material.
+
+### Lo que faltaba de la foto, y lo que la cámara deja ver
+
+La campera ahora va **abierta**, con la remera gris de cuello en V asomando
+entre las dos solapas: el torso pasó de una mancha a tres franjas de valor. Y
+se sumó el **cuello parado** de la campera, que es la pieza que más trabaja y
+la que menos se habría pensado mirando la foto de frente: el juego se ve desde
+48°, así que de Gus lo que más superficie ocupa son los hombros y la espalda,
+y las solapas —que están al frente— casi no llegan a esa vista.
+
+También: el cinturón del panel, las **suelas claras**, que son lo que hace que
+el paso se vea desde arriba en vez de que Gus parezca deslizarse, y el reloj.
+
+**Y un error que sólo apareció en la lámina: Gus era pelado de atrás.** El pelo
+era una tapa apoyada sobre el cráneo, perfecta de frente; la cara posterior de
+la cabeza quedaba en color piel. En el juego se lo ve casi siempre **desde
+atrás**, que es exactamente donde fallaba, y a cuarenta píxeles nadie lo iba a
+poder nombrar: se iba a ver «raro».
+
+Treinta cajas, 360 triángulos contra los 1.400 del presupuesto del
+protagonista.
+
+### La lámina nueva: `/gus.html`
+
+El banco visual compara **colores** contra el píxel del que salieron, y para un
+personaje no alcanza: un color puede estar bien medido y la figura leerse igual
+como una mancha, porque lo que falla es dónde está puesto. La captura del juego
+tampoco alcanza: ahí Gus mide cuarenta píxeles y no se distingue qué pieza es
+cuál.
+
+Así que hay una lámina, con el mismo criterio que la de las once armas: cuatro
+ángulos con **la luz del juego**, al lado de **una puerta de 2,10 m** —que es
+la vara de D-39— y con un recuadro de **43 píxeles de alto**, que es lo que
+Gus mide de verdad en el teléfono. Si un detalle no se ve ahí, en el juego no
+existe. Se compila con el juego a propósito, igual que las otras dos: una
+lámina que sólo existe en desarrollo no se abre desde ningún teléfono.
+
+### Lo que se midió y NO entra: el modelo riggeado
+
+El plan de la 12R.11 decía: «primero buscar un modelo CC0 riggeado… si
+aparece, reemplazo completo». Lo busqué en el banco y **no aparece**, y los
+tres candidatos se descartan por motivos distintos:
+
+| Candidato | Qué es | Por qué no |
+|---|---|---|
+| `Universal Base Characters` | 65 huesos, 14.318 triángulos, CC0 | Es un **cuerpo base desnudo**. Se miró la textura: lo único que no es piel es la ropa interior. Vestirlo es modelar |
+| `Universal Animation Library` | 43 animaciones sobre el mismo rig, CC0 | Tiene justo las cuatro de la 22.4 —`Pistol_Idle_Loop`, `Sprint_Loop`, `Pistol_Shoot`, `Death01`— pero su malla es un maniquí |
+| KayKit `Adventurers` / `Character_Animations` | Personajes completos y animados, CC0 | Son chibi de fantasía. Al lado del Gus de hoy no es el mismo personaje, y D-39 dice que si no se parece, no entra |
+
+Vestir una base pide Blender, que es exactamente el camino que D-33 evitó y que
+la 22.1 ter demostró que casi nunca hace falta. Queda anotado: **el día que
+haya un modelo vestido de calle, el rig y las animaciones ya están**, y son
+CC0.
+
+---
+
 ## Apéndice A — Decisiones que se cierran en cada fase
 
 | Fase | Decisión pendiente | Cómo se cierra |

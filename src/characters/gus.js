@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { ACABADO } from '../world/palette.js';
 import { ESCALA } from '../art/styleGuide.js';
 import { Animador, Pose } from './pose.js';
+import { GUS } from '../visual/paleta.js';
 
 /**
  * ===========================================================================
@@ -60,24 +61,82 @@ import { Animador, Pose } from './pose.js';
  * gira, con la malla desplazada hacia abajo dentro de él.
  */
 
-/** Colores de Gus. Oscuros, pero nunca negro puro. */
+/**
+ * Colores de Gus. **Ninguno se elige acá: salen de `visual/paleta.js`.**
+ *
+ * ---------------------------------------------------------------------------
+ * LA TAREA 22.3, Y POR QUE ESTE BLOQUE ERA EL BUG
+ * ---------------------------------------------------------------------------
+ * La 12R.0 midio a Gus contra sus dos referencias —el superviviente del
+ * panel de `REFERENCIA_VISUAL.png` y la foto `personajes/Gus.jpeg`— y dejo
+ * cada color en `GUS`, con el pixel del que salio anotado al lado. El banco
+ * visual los muestra pegados a su pixel y la costura no se ve.
+ *
+ * **Y el modelo no los uso nunca.** Este bloque venia de la fase 12.B, de
+ * cuando no habia medicion: siete colores elegidos a ojo, todos mas oscuros
+ * que los medidos. El resultado se ve en la captura del juego y no hace
+ * falta discutirlo: campera, jean, pelo y remera caian dentro de la misma
+ * mancha negra, y lo unico que ubicaba a Gus en el asfalto era el anillo
+ * ambar del piso.
+ *
+ * Los numeros que lo dicen, en luminancia percibida:
+ *
+ * | Corte | Antes | Ahora |
+ * |---|---|---|
+ * | Campera contra jean (donde termina el abrigo) | 0,131 | **0,230** |
+ * | Campera contra remera (la V del pecho) | 0,035 | **0,508** |
+ * | Campera contra pelo (donde termina el cuerpo) | 0,013 | **0,074** |
+ *
+ * Que la medicion existiera y el modelo no la usara es el tipo de error que
+ * no tira un solo mensaje: las dos mitades funcionan, pero no se tocan.
+ */
+/**
+ * El punto medio entre el color base y su muestra iluminada.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE NO SE USA LA MUESTRA `_luz` TAL CUAL, Y ES UN ERROR FACIL
+ * ---------------------------------------------------------------------------
+ * Los colores `cuero_luz` y `pelo_luz` salieron de pixeles del **lado
+ * iluminado** de la referencia: son albedo **por** luz, no albedo. Puestos
+ * como albedo de una cara que ademas mira al sol, la luz se aplica dos
+ * veces, y eso no se ve como "mas brillante": se ve como **otro material**.
+ *
+ * Se midio: con las solapas, el cuello y las tres puntas del pelo en la
+ * muestra `_luz` entera, la campera de cuero negro de Gus se leia marron
+ * claro desde la camara del juego. El punto medio conserva el corte de
+ * valor —que es para lo que estan— sin cambiar de que esta hecho.
+ */
+const mediaLuz = (base, luz) => base.map((v, i) => (v + luz[i]) / 2);
+
 const COLOR = {
-  /*
-   * La campera.
+  /* --- De Gus.jpeg: la campera de cuero negro ----------------------------- */
+  /**
+   * El cuero, medido #352f32: negro con violeta, nunca 0,0,0.
    *
-   * La referencia dice cuero negro, pero un negro puro sobre asfalto gris
-   * desaparece: a la distancia de cámara las dos cosas son una sola mancha
-   * oscura. Un gris muy oscuro y azulado lee como negro y al mismo tiempo
-   * se recorta contra la calzada.
+   * La razon por la que no es negro puro sigue siendo la de la 12.B —sobre
+   * asfalto gris, dos negros son una sola mancha— pero ahora el numero sale
+   * de la foto y no del tanteo: queda a 0,135 del asfalto.
    */
-  campera: [0.1, 0.105, 0.125],
-  camperaClara: [0.16, 0.17, 0.2],
-  remera: [0.07, 0.07, 0.08],
-  jean: [0.19, 0.24, 0.34],
-  piel: [0.72, 0.56, 0.44],
-  pelo: [0.1, 0.09, 0.09],
-  bota: [0.13, 0.11, 0.1],
-  guante: [0.12, 0.12, 0.14]
+  campera: GUS.cuero,
+  /** El filo del cuero donde pega el sol. Es el color de las solapas. */
+  camperaClara: mediaLuz(GUS.cuero, GUS.cuero_luz),
+  /** El lado en sombra. Rompe el frente en dos planos y da el volumen. */
+  camperaSombra: GUS.cuero_sombra,
+
+  /* --- Del panel de la referencia: el resto (D-24) ------------------------- */
+  /** Remera gris de cuello en V. Lo unico claro del torso. */
+  remera: GUS.remera,
+  jean: GUS.jean,
+  piel: GUS.piel,
+  /** Pelo castaño oscuro, y las puntas, que son el rasgo de la silueta. */
+  pelo: GUS.pelo,
+  peloLuz: mediaLuz(GUS.pelo, GUS.pelo_luz),
+  /** Zapatillas de lona con la suela clara, que es el borde del paso. */
+  bota: GUS.calzado,
+  suela: GUS.suela,
+  guante: GUS.guante,
+  cinturon: GUS.cinturon,
+  reloj: GUS.reloj
   /*
    * Habia un `metal`, y era el de las dos armas guardadas —la del cinto y
    * la de la bota—. Se fue con ellas en la 16.4. El metal del arma que SI
@@ -187,11 +246,33 @@ export class Gus {
     );
 
     /*
+     * LA V DE LA REMERA: la campera va ABIERTA, como en las dos referencias.
+     *
+     * Es el cambio de la 22.3 que mas se nota desde la camara del juego. La
+     * remera de abajo estaba tapada por la caja de la campera y no se veia
+     * nunca; este panel asoma dos centimetros por delante, entre las dos
+     * solapas, y parte el torso en tres franjas de valor —cuero, gris,
+     * cuero— donde antes habia una sola mancha.
+     *
+     * Son 0,508 de luminancia de diferencia contra el cuero: el corte mas
+     * fuerte que tiene Gus, y el unico claro de toda la figura.
+     */
+    this.#pieza(
+      this.torso,
+      'Pechera',
+      'box',
+      COLOR.remera,
+      [0.11, M.torso * 0.52, 0.06],
+      [0, M.torso * 0.56, -0.135]
+    );
+
+    /*
      * LAS SOLAPAS: uno de los dos rasgos que hacen a Gus reconocible.
      *
-     * Son dos cuñas giradas hacia afuera en el pecho. Exageradas a
-     * propósito: desde arriba convierten los hombros en un trapecio ancho
-     * que ningún zombi tiene.
+     * Son dos cuñas giradas hacia afuera en el pecho, y ahora enmarcan la
+     * V de la remera en vez de flotar sobre una campera cerrada. Exageradas
+     * a proposito: desde arriba convierten los hombros en un trapecio ancho
+     * que ningun zombi tiene.
      */
     for (const lado of [-1, 1]) {
       this.#pieza(
@@ -199,11 +280,43 @@ export class Gus {
         `Solapa${lado < 0 ? 'I' : 'D'}`,
         'box',
         COLOR.camperaClara,
-        [0.17, 0.3, 0.1],
-        [lado * 0.14, M.torso * 0.74, -0.15],
-        [0, 0, lado * -22]
+        [0.13, 0.3, 0.08],
+        [lado * 0.135, M.torso * 0.72, -0.15],
+        [0, 0, lado * -20]
       );
     }
+
+    /*
+     * EL CUELLO DE LA CAMPERA, y existe por la camara.
+     *
+     * El juego se mira desde 48 grados: lo que mas superficie ocupa de Gus
+     * no es el pecho, son los hombros y la espalda. Las solapas, que estan
+     * al frente, casi no llegan a esa vista. El cuello parado detras de la
+     * nuca si, y es ademas lo que hace que una campera de cuero se lea como
+     * una campera de cuero y no como un buzo.
+     */
+    this.#pieza(
+      this.torso,
+      'CuelloCampera',
+      'box',
+      COLOR.camperaClara,
+      [0.26, 0.085, 0.11],
+      [0, M.torso * 0.96, 0.075]
+    );
+
+    /*
+     * El cinturon de cuero marron del panel. Se ve poco —un dedo de ancho
+     * debajo de la remera— y esta porque es lo que separa el final de la
+     * ropa de arriba del principio del jean.
+     */
+    this.#pieza(
+      this.torso,
+      'Cinturon',
+      'box',
+      COLOR.cinturon,
+      [0.19, 0.055, 0.08],
+      [0, M.torso * 0.14, -0.13]
+    );
 
     // Hombros: la barra de la que cuelgan los brazos.
     this.hombros = new pc.Entity('Hombros');
@@ -246,9 +359,32 @@ export class Gus {
      * es lo que hace que la cabeza de Gus tenga una forma propia desde
      * cualquier ángulo.
      */
-    this.#pieza(this.cabeza, 'Pelo', 'box', COLOR.pelo, [0.23, 0.13, 0.23], [0, M.cabeza * 0.86, 0.01]);
-    this.#pieza(this.cabeza, 'Mechon1', 'box', COLOR.pelo, [0.09, 0.09, 0.1], [-0.04, M.cabeza + 0.03, 0.03], [0, 0, 16]);
-    this.#pieza(this.cabeza, 'Mechon2', 'box', COLOR.pelo, [0.07, 0.07, 0.09], [0.05, M.cabeza + 0.02, 0.0], [0, 0, -12]);
+    this.#pieza(this.cabeza, 'Pelo', 'box', COLOR.pelo, [0.23, 0.145, 0.23], [0, M.cabeza * 0.85, 0.01]);
+    /*
+     * LA NUCA, y es un error que solo se ve en la lamina.
+     *
+     * El pelo era una tapa apoyada arriba del craneo, asi que de frente
+     * estaba bien y **de espaldas Gus era pelado**: la cara posterior de la
+     * cabeza quedaba en color piel. En el juego se lo ve casi siempre desde
+     * atras, que es justo donde fallaba, y a cuarenta pixeles nadie lo iba a
+     * saber nombrar: se iba a ver "raro" y nada mas.
+     *
+     * De la foto, ademas, sale que el pelo baja corto por la nuca y los
+     * costados. Esta pieza es eso.
+     */
+    this.#pieza(this.cabeza, 'Nuca', 'box', COLOR.pelo, [0.2, 0.12, 0.08], [0, M.cabeza * 0.68, 0.075]);
+    /*
+     * Las puntas van en el tono claro del pelo, no en el mismo.
+     *
+     * El volumen de una caja se lee por su sombra propia, y a cuarenta
+     * pixeles de alto la sombra propia de un mechon de nueve centimetros no
+     * llega. Lo que llega es el cambio de valor: con las tres puntas un
+     * tono mas claras, el pelo se lee como pelo revuelto —que es lo que
+     * tiene Gus en la foto— y no como un casco.
+     */
+    this.#pieza(this.cabeza, 'Mechon1', 'box', COLOR.peloLuz, [0.09, 0.09, 0.1], [-0.04, M.cabeza + 0.03, 0.03], [0, 0, 16]);
+    this.#pieza(this.cabeza, 'Mechon2', 'box', COLOR.peloLuz, [0.07, 0.07, 0.09], [0.05, M.cabeza + 0.02, 0.0], [0, 0, -12]);
+    this.#pieza(this.cabeza, 'Mechon3', 'box', COLOR.peloLuz, [0.06, 0.07, 0.08], [0.0, M.cabeza + 0.025, -0.06], [0, 0, 6]);
 
     // --- Brazos -------------------------------------------------------------
     this.brazoI = this.#miembro(this.hombros, 'BrazoI', -1, M.brazo, 0.12, COLOR.campera, M.offsetBrazo);
@@ -268,6 +404,9 @@ export class Gus {
      * sola con la animación, sin que el arma tenga que saber nada del
      * personaje.
      */
+    /* El reloj de la muñeca derecha, del panel de la referencia (D-24). */
+    this.#pieza(this.codoD, 'Reloj', 'box', COLOR.reloj, [0.11, 0.045, 0.11], [0, -M.antebrazo + 0.04, 0]);
+
     this.anclaArma = new pc.Entity('AnclaArma');
     this.anclaArma.setLocalPosition(0, -0.06, -0.04);
     this.manoD.addChild(this.anclaArma);
@@ -391,6 +530,14 @@ export class Gus {
     padre.addChild(pivote);
     // El pie sale hacia adelante (-Z), que es el frente del modelo.
     this.#pieza(pivote, `${nombre}_m`, 'box', COLOR.bota, [0.13, 0.1, 0.26], [0, -0.05, -0.05]);
+    /*
+     * La suela, que es lo unico claro de los pies y el motivo por el que
+     * esta: desde 48 grados los pies estan casi debajo del cuerpo y en su
+     * propia sombra. El borde claro de la suela es lo que hace que el paso
+     * se vea, y que el paso se vea es lo que hace que Gus parezca caminar
+     * en vez de deslizarse.
+     */
+    this.#pieza(pivote, `${nombre}_suela`, 'box', COLOR.suela, [0.135, 0.03, 0.265], [0, -0.095, -0.05]);
     return pivote;
   }
 

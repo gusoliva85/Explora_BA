@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Explorar BA — Gus contra la foto</title>
+
+  <!--
+    ===========================================================================
+    LA LAMINA DE GUS (22.3)
+    ===========================================================================
+    Gus, con la luz del juego, desde cuatro ángulos, **al lado de una puerta
+    de 2,10 m**, que es la vara de D-39: todo el arte del juego se mide contra
+    esa puerta.
+
+    Por qué existe. El banco visual (`estilo.html`) compara COLORES contra el
+    píxel del que salieron, y eso no alcanza para un personaje: un color puede
+    estar bien medido y la figura leerse igual como una mancha, porque lo que
+    falla es dónde está puesto. Y la captura del juego tampoco alcanza: ahí
+    Gus mide cuarenta píxeles y no se puede ver qué pieza es cuál.
+
+    Así que hay dos tamaños, como en la lámina de las armas: grande para ver
+    el modelo, y el cuadrito de abajo —**cuarenta y tres píxeles de alto, los
+    que mide Gus en el teléfono**— para ver lo único que el jugador ve.
+  -->
+  <style>
+    :root { --tinta: #f2f5f8; --apagado: #9aa6b4; --borde: rgba(255,255,255,0.12); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #11141a; color: var(--tinta);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    header { padding: 20px 16px 8px; max-width: 900px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.08em; }
+    p { margin: 0 0 6px; color: var(--apagado); font-size: 13px; line-height: 1.6; }
+    .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px; padding: 12px 16px 40px; max-width: 900px; margin: 0 auto; }
+    .vista { border: 1px solid var(--borde); border-radius: 14px;
+      background: rgba(255,255,255,0.04); overflow: hidden; }
+    .vista canvas.grande { display: block; width: 100%; height: 300px; }
+    .pie { display: flex; align-items: baseline; justify-content: space-between;
+      padding: 8px 10px 10px; font-size: 12px; }
+    .nombre { font-weight: 700; letter-spacing: 0.04em; }
+    .dato { color: var(--apagado); font-size: 11px; }
+    .chica { display: block; margin: 0 auto 8px; image-rendering: pixelated;
+      border: 1px solid var(--borde); border-radius: 4px; background: #2b2b2b; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GUS CONTRA LA FOTO</h1>
+    <p>
+      La campera de cuero de <b>Gus.jpeg</b> y el resto del superviviente del
+      panel (D-24), con la luz del juego y al lado de <b>una puerta de 2,10 m</b>,
+      que es la vara contra la que se mide todo el arte (D-39).
+    </p>
+    <p>
+      El cuadradito de abajo de cada vista mide <b>43 píxeles</b>: es el alto
+      que Gus tiene de verdad en la pantalla del teléfono. Si un detalle no se
+      ve ahí, en el juego no existe.
+    </p>
+  </header>
+  <div class="grilla" id="grilla"></div>
+
+  <script type="module">
+    import * as pc from 'playcanvas';
+    import { Materiales, COLORS, ACABADO } from './src/world/palette.js';
+    import { montarEscena } from './src/visual/escena.js';
+    import { Gus } from './src/characters/gus.js';
+    import { Pose } from './src/characters/pose.js';
+    import { UNITS } from './src/config/balance.js';
+
+    /** Las cuatro vistas: nombre, ángulo horizontal, inclinación, pose. */
+    const VISTAS = [
+      ['Frente', 180, 8, Pose.QUIETO],
+      ['Perfil', 90, 8, Pose.QUIETO],
+      ['Espalda', 0, 8, Pose.QUIETO],
+      ['La cámara del juego', 200, 48, Pose.CORRER]
+    ];
+
+    const grilla = document.getElementById('grilla');
+
+    for (const [nombre, giro, inclinacion, pose] of VISTAS) {
+      const caja = document.createElement('div');
+      caja.className = 'vista';
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'grande';
+      caja.appendChild(canvas);
+
+      const chica = document.createElement('canvas');
+      chica.className = 'chica';
+      chica.width = 26; chica.height = 43;
+      chica.style.width = '52px'; chica.style.height = '86px';
+      caja.appendChild(chica);
+
+      const pie = document.createElement('div');
+      pie.className = 'pie';
+      const n = document.createElement('span');
+      n.className = 'nombre'; n.textContent = nombre;
+      const d = document.createElement('span');
+      d.className = 'dato';
+      pie.append(n, d);
+      caja.appendChild(pie);
+      grilla.appendChild(caja);
+
+      const app = new pc.Application(canvas, {});
+      app.setCanvasFillMode(pc.FILLMODE_NONE);
+      app.setCanvasResolution(pc.RESOLUTION_AUTO);
+      app.start();
+      montarEscena(app, { sombrasDeCalidad: true, conCupula: false });
+
+      const mats = new Materiales();
+
+      // El piso: vereda, para que la figura se apoye en algo medido.
+      const piso = new pc.Entity('Piso');
+      piso.addComponent('render', { type: 'plane', material: mats.get(COLORS.sidewalk) });
+      piso.setLocalScale(14, 1, 14);
+      app.root.addChild(piso);
+
+      /*
+       * LA VARA: una puerta de 2,10 m (D-39). No es decorado — es la unica
+       * forma de saber si Gus mide lo que dice medir sin confiar en un numero.
+       */
+      const marco = new pc.Entity('Puerta');
+      marco.addComponent('render', { type: 'box', material: mats.get(COLORS.facadeDoor || [0.22, 0.2, 0.21]) });
+      marco.setLocalScale(1.0, UNITS.doorHeight, 0.08);
+      marco.setLocalPosition(-1.1, UNITS.doorHeight / 2, -0.4);
+      app.root.addChild(marco);
+
+      const raiz = new pc.Entity('Gus');
+      app.root.addChild(raiz);
+      const gus = new Gus(raiz, mats);
+      gus.animador.pedir(pose);
+
+      const camara = new pc.Entity('camara');
+      camara.addComponent('camera', { clearColor: new pc.Color(0.17, 0.18, 0.21), fov: 36 });
+      app.root.addChild(camara);
+
+      const rad = (g) => (g * Math.PI) / 180;
+      const dist = 5.2;
+      const alto = 0.95;
+      camara.setPosition(
+        Math.sin(rad(giro)) * Math.cos(rad(inclinacion)) * dist,
+        alto + Math.sin(rad(inclinacion)) * dist,
+        Math.cos(rad(giro)) * Math.cos(rad(inclinacion)) * dist
+      );
+      camara.lookAt(0, alto, 0);
+
+      d.textContent = `${gus.altura.toFixed(2)} m · suela ${gus.alturaDeLaSuela.toFixed(3)}`;
+
+      app.on('update', (dt) => {
+        gus.update(dt, { velocidad: pose === Pose.CORRER ? 6 : 0, vivo: true });
+      });
+
+      const ctx = chica.getContext('2d');
+      const dibujar = () => {
+        ctx.clearRect(0, 0, 26, 43);
+        // Recorta la franja central del render grande, que es donde está Gus.
+        const w = canvas.width, h = canvas.height;
+        ctx.drawImage(canvas, w * 0.34, h * 0.08, w * 0.32, h * 0.86, 0, 0, 26, 43);
+        requestAnimationFrame(dibujar);
+      };
+      requestAnimationFrame(dibujar);
+    }
+  </script>
+</body>
+</html>

@@ -10,6 +10,7 @@ import {
   SATURACION_ACENTO
 } from '../src/art/styleGuide.js';
 import { COLORS } from '../src/world/palette.js';
+import { GUS } from '../src/visual/paleta.js';
 import { UNITS } from '../src/config/balance.js';
 
 /**
@@ -136,11 +137,14 @@ describe('los colores de Gus', () => {
 describe('el presupuesto de detalle', () => {
   it('Gus entra en su presupuesto de triangulos', () => {
     /*
-     * El modelo son cajas: doce triángulos cada una. Son veinticuatro
-     * piezas contadas sobre el modelo armado, así que el número está acá
-     * escrito pero su origen es una medición, no una estimación.
+     * El modelo son cajas: doce triángulos cada una. Son treinta
+     * piezas contadas sobre el modelo armado en el navegador, así que el
+     * número está acá escrito pero su origen es una medición, no una
+     * estimación. Eran veinticuatro hasta la 22.3, que sumó la V de la
+     * remera, el cuello de la campera, el cinturón, un tercer mechón, el
+     * reloj, la nuca y las dos suelas.
      */
-    const PIEZAS = 24;
+    const PIEZAS = 30;
     const TRIANGULOS_POR_CAJA = 12;
     const total = PIEZAS * TRIANGULOS_POR_CAJA;
     expect(total, `${total} triangulos`).toBeLessThanOrEqual(PRESUPUESTO.protagonista);
@@ -149,6 +153,102 @@ describe('el presupuesto de detalle', () => {
   it('y le sobra lugar para la cara que no tiene', () => {
     // Si alguna vez hace falta detalle facial, tiene que entrar sin tocar
     // el presupuesto.
-    expect(24 * 12).toBeLessThan(PRESUPUESTO.protagonista * 0.5);
+    expect(30 * 12).toBeLessThan(PRESUPUESTO.protagonista * 0.5);
+  });
+});
+
+/**
+ * ===========================================================================
+ * GUS SALE DE LA PALETA MEDIDA — TAREA 22.3
+ * ===========================================================================
+ * La tarea 12R.0 midió a Gus contra dos referencias —el superviviente del
+ * panel y `personajes/Gus.jpeg`— y dejó cada color en `visual/paleta.js`,
+ * con el píxel del que salió anotado al lado.
+ *
+ * **Y el modelo no los usó nunca.** `gus.js` venía de la fase 12.B con
+ * colores elegidos a ojo, bastante más oscuros, y nadie los volvió a tocar:
+ * la campera, el jean, el pelo y la remera caían todos dentro de la misma
+ * mancha negra. En la captura del juego Gus es un borrón: lo único que lo
+ * ubica es el anillo ámbar del piso.
+ *
+ * Estas pruebas fijan las dos cosas: que los colores son los medidos, y que
+ * los cortes de valor que hacen legible la figura **desde la cámara del
+ * juego** existen. La cámara mira desde 48° y 15 m: lo que llega no es el
+ * detalle, es dónde cambia el valor.
+ */
+const medioEntre = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+
+describe('Gus contra la foto (22.3)', () => {
+  it('la campera sigue siendo cuero NEGRO, no marrón', () => {
+    /*
+     * El filo de las solapas y del cuello no puede alejarse tanto del cuero
+     * como para cambiar de material. Con la muestra `_luz` entera —que trae
+     * la luz de la foto adentro, y el motor se la vuelve a aplicar— la
+     * campera se leía marrón claro desde la cámara.
+     */
+    const d = separacion(COLORES_GUS.camperaClara, COLORES_GUS.campera);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeGreaterThan(0.02);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeLessThan(0.05);
+  });
+
+  it('cada color del modelo ES el color medido, no uno elegido a ojo', () => {
+    expect(COLORES_GUS.campera).toEqual(GUS.cuero);
+    // Las dos muestras `_luz` entran a mitad de camino, y el porque está
+    // explicado en `gus.js`: son albedo POR luz, y el motor vuelve a
+    // aplicarles la luz. Enteras, la campera de cuero negro se lee marrón.
+    expect(COLORES_GUS.camperaClara).toEqual(medioEntre(GUS.cuero, GUS.cuero_luz));
+    expect(COLORES_GUS.camperaSombra).toEqual(GUS.cuero_sombra);
+    expect(COLORES_GUS.remera).toEqual(GUS.remera);
+    expect(COLORES_GUS.jean).toEqual(GUS.jean);
+    expect(COLORES_GUS.piel).toEqual(GUS.piel);
+    expect(COLORES_GUS.pelo).toEqual(GUS.pelo);
+    expect(COLORES_GUS.peloLuz).toEqual(medioEntre(GUS.pelo, GUS.pelo_luz));
+    expect(COLORES_GUS.guante).toEqual(GUS.guante);
+    expect(COLORES_GUS.bota).toEqual(GUS.calzado);
+    expect(COLORES_GUS.suela).toEqual(GUS.suela);
+    expect(COLORES_GUS.cinturon).toEqual(GUS.cinturon);
+  });
+
+  it('donde termina la campera y empiezan las piernas se ve', () => {
+    /*
+     * Es el corte más grande de la figura y el que da la cintura. Con los
+     * colores viejos eran 0,13 de luminancia y desde arriba no existía:
+     * torso y piernas eran un solo bloque oscuro.
+     */
+    const d = separacion(COLORES_GUS.jean, COLORES_GUS.campera);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeGreaterThan(0.2);
+  });
+
+  it('la V de la remera es lo único claro del pecho', () => {
+    /*
+     * La campera va abierta, y lo que se ve en el medio es la remera gris
+     * de cuello en V del panel. Es lo que convierte el torso en tres
+     * franjas —cuero, gris, cuero— en vez de una mancha.
+     */
+    const d = separacion(COLORES_GUS.remera, COLORES_GUS.campera);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeGreaterThan(0.3);
+  });
+
+  it('la cabeza no es una parte más de la campera', () => {
+    // Con los colores viejos, pelo y campera estaban a 0,013: desde la
+    // cámara la cabeza se fundía con los hombros.
+    const d = separacion(COLORES_GUS.pelo, COLORES_GUS.campera);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeGreaterThan(0.05);
+  });
+
+  it('las puntas del pelo se separan del pelo', () => {
+    // El pelo con volumen es uno de los dos rasgos de la silueta. Si las
+    // puntas tienen el mismo valor que la base, el volumen no se lee.
+    expect(separacion(COLORES_GUS.peloLuz, COLORES_GUS.pelo)).toBeGreaterThan(0.04);
+  });
+
+  it('la suela es lo único claro de los pies', () => {
+    // Desde arriba el paso se lee por el borde claro de la suela.
+    expect(separacion(COLORES_GUS.suela, COLORES_GUS.bota)).toBeGreaterThan(0.3);
+  });
+
+  it('el jean se separa del asfalto: las piernas no son la calle', () => {
+    const d = separacion(COLORES_GUS.jean, COLORS.asphalt);
+    expect(d, `separacion ${d.toFixed(3)}`).toBeGreaterThan(0.08);
   });
 });
